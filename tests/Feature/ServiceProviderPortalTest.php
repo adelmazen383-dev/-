@@ -59,6 +59,7 @@ class ServiceProviderPortalTest extends TestCase
             'bank_account_name'   => 'سارة العتيبي',
             'iban'                => 'SA0380000000608010167519',
             'is_active'           => true,
+            'approval_status'     => 'approved',
             'subscription_status' => 'inactive',
             'wallet_balance'      => 0.00,
         ], $overrides));
@@ -601,6 +602,7 @@ class ServiceProviderPortalTest extends TestCase
 
         // Also test PDF quote attachment on an invoice
         $provider->update([
+            'approval_status'        => 'approved',
             'subscription_status'    => 'active',
             'subscription_starts_at' => now(),
             'subscription_ends_at'   => now()->addMonth(),
@@ -790,7 +792,7 @@ class ServiceProviderPortalTest extends TestCase
                 'contact_note'     => 'راسلنا الآن لتفعيل باقتك خلال دقائق.',
             ])->assertRedirect();
 
-        // 2. Newly registered provider sees the configured plans, prices & direct WhatsApp link
+        // 2. Provider sees the configured plans, prices & direct checkout buttons (zero WhatsApp subscription clutter)
         $this->actingAs($provider, 'provider')
             ->get(route('provider.subscription'))
             ->assertOk()
@@ -799,15 +801,18 @@ class ServiceProviderPortalTest extends TestCase
             ->assertSee('650.00')
             ->assertSee('1,199.00')
             ->assertDontSee('1,999.00')
-            ->assertSee('https://wa.me/966559991122', false)
-            ->assertSee('SA0380000000608010167519')
-            ->assertSee('sub@thiqa.me')
-            ->assertSee('راسلنا الآن لتفعيل باقتك خلال دقائق.');
+            ->assertSee('فواتير غير محدودة')
+            ->assertSee('اشترك الآن');
+
+        // Locked profile still shows edit-request WhatsApp link for Admin data changes
+        $this->actingAs($provider, 'provider')
+            ->get(route('provider.profile'))
+            ->assertOk()
+            ->assertSee('https://wa.me/966559991122', false);
 
         $this->actingAs($provider, 'provider')
             ->get(route('provider.dashboard'))
             ->assertOk()
-            ->assertSee('https://wa.me/966559991122', false)
             ->assertSee(route('provider.subscription'), false);
     }
 
@@ -1061,7 +1066,7 @@ class ServiceProviderPortalTest extends TestCase
             ->assertSee('عقد صالح وموقّع');
     }
 
-    public function test_direct_subscription_checkout_uses_live_admin_prices_and_activates_only_after_admin_approval(): void
+    public function test_direct_subscription_auto_activates_logs_payment_details_and_blocks_invoices_and_contracts_until_admin_approves_account(): void
     {
         $admin = $this->createAdmin();
 
@@ -1082,13 +1087,17 @@ class ServiceProviderPortalTest extends TestCase
                 'plan_12m_label'   => 'الباقة السنوية',
             ])->assertRedirect();
 
+        // Brand-new Serviced Suites provider with PENDING Admin account approval
         $provider = $this->createProvider([
             'email'               => 'direct-sub@example.com',
             'phone'               => '0558881122',
+            'service_type'        => 'serviced_suites',
+            'property_kind'       => 'شقة',
+            'approval_status'     => 'pending',
             'subscription_status' => 'inactive',
         ]);
 
-        // Provider sees live Admin prices + "اشترك الآن" buttons
+        // Provider sees live Admin prices + "اشترك الآن" buttons (ZERO contact clutter)
         $this->actingAs($provider, 'provider')
             ->get(route('provider.subscription'))
             ->assertOk()
@@ -1140,7 +1149,7 @@ class ServiceProviderPortalTest extends TestCase
         $this->assertEquals(275.00, (float) $order->amount);
         $this->assertSame('pending_payment', $order->status);
 
-        // 3. Telr callback verifies payment -> status becomes paid_pending_approval, subscription MUST STILL BE INACTIVE!
+        // 3. Telr callback verifies payment -> SUBSCRIPTION AUTO-ACTIVATES IMMEDIATELY & logs full payment details!
         $this->actingAs($provider, 'provider')
             ->get(route('provider-sub-pay.telr.callback', [
                 'token'  => $order->public_token,
@@ -1150,30 +1159,83 @@ class ServiceProviderPortalTest extends TestCase
 
         $order->refresh();
         $provider->refresh();
-        $this->assertSame('paid_pending_approval', $order->status);
+        $this->assertSame('paid', $order->status);
         $this->assertNotNull($order->paid_at);
-        $this->assertFalse($provider->hasActiveSubscription());
+        $this->assertNotNull($order->provider_subscription_id);
+        $this->assertTrue($provider->hasActiveSubscription());
 
-        // Provider is STILL blocked from creating invoices until Admin approves!
+        // Replaying callback MUST BE IDEMPOTENT (does NOT double-extend subscription!)
+        $originalEnd = $provider->subscription_ends_at->toDateTimeString();
+        $this->actingAs($provider, 'provider')
+            ->get(route('provider-sub-pay.telr.callback', [
+                'token'  => $order->public_token,
+                'status' => 'success',
+            ]))->assertRedirect(route('provider.subscription'));
+        $this->assertSame($originalEnd, $provider->fresh()->subscription_ends_at->toDateTimeString());
+
+        // 4. CRITICAL GATE: Even though subscription IS PAID & ACTIVE, account is still PENDING Admin approval ->
+        // Provider MUST BE STRICTLY BLOCKED from issuing BOTH invoices AND contracts!
+        $this->assertFalse($provider->isAccountApproved());
+        $this->assertFalse($provider->canOperate());
+
         $this->actingAs($provider, 'provider')
             ->get(route('provider.invoices.create'))
-            ->assertRedirect(route('provider.dashboard'));
-
-        // Provider sees waiting-for-approval confirmation on dashboard & subscription page
-        $this->actingAs($provider, 'provider')
-            ->get(route('provider.dashboard'))
-            ->assertOk()
-            ->assertSee('بانتظار موافقة الإدارة');
-
-        // Duplicate checkout while awaiting approval is blocked
-        $this->actingAs($provider, 'provider')
-            ->post(route('provider.subscription.checkout'), [
-                'duration_months' => 1,
-                'method'          => 'telr',
-            ])->assertRedirect(route('provider.subscription'))
+            ->assertRedirect(route('provider.dashboard'))
             ->assertSessionHas('error');
 
-        // 4. Admin updates 1-month price to 350.00 -> existing paid order stays 275.00, new orders use 350.00!
+        $this->actingAs($provider, 'provider')
+            ->post(route('provider.invoices.store'), [
+                'customer_name'  => 'عميل مرفوض',
+                'customer_phone' => '0551112223',
+                'title'          => 'حجز شقة',
+                'amount'         => 500,
+            ])->assertRedirect(route('provider.dashboard'));
+
+        $this->actingAs($provider, 'provider')
+            ->get(route('provider.contracts.create'))
+            ->assertRedirect(route('provider.dashboard'))
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseCount('provider_invoices', 0);
+        $this->assertDatabaseCount('provider_contracts', 0);
+
+        // 5. Admin dashboard & provider dossier clearly show the pending account AND exact payment timestamp + gateway details!
+        $this->actingAs($admin, 'web')
+            ->get(route('admin.providers.dashboard'))
+            ->assertOk()
+            ->assertSee($order->order_number)
+            ->assertSee('TELR-SUB-001')
+            ->assertSee('275.00')
+            ->assertSee('اعتماد وتفعيل الحساب');
+
+        $this->actingAs($admin, 'web')
+            ->get(route('admin.providers.show', $provider))
+            ->assertOk()
+            ->assertSee($order->order_number)
+            ->assertSee('TELR-SUB-001')
+            ->assertSee('275.00')
+            ->assertSee('اعتماد وتفعيل الحساب الآن');
+
+        // 6. Admin approves & activates the provider's account -> BOTH invoices AND contracts unlock IMMEDIATELY!
+        $this->actingAs($admin, 'web')
+            ->post(route('admin.providers.approve-account', $provider))
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $provider->refresh();
+        $this->assertTrue($provider->isAccountApproved());
+        $this->assertTrue($provider->canOperate());
+
+        $this->actingAs($provider, 'provider')
+            ->get(route('provider.invoices.create'))
+            ->assertOk();
+
+        $this->actingAs($provider, 'provider')
+            ->get(route('provider.contracts.create'))
+            ->assertOk();
+
+        // 7. Admin updates 1-month price to 350.00 -> existing order stays 275.00; already-approved provider2 pays 350.00 via Tamara
+        // and immediately unlocks with ZERO Admin involvement!
         $this->actingAs($admin, 'web')
             ->post(route('admin.providers.subscription-settings.save'), [
                 'plan_1m_enabled'  => '1',
@@ -1192,34 +1254,10 @@ class ServiceProviderPortalTest extends TestCase
 
         $this->assertEquals(275.00, (float) $order->fresh()->amount);
 
-        // Admin sees the paid pending-approval order on dashboard & provider profile
-        $this->actingAs($admin, 'web')
-            ->get(route('admin.providers.dashboard'))
-            ->assertOk()
-            ->assertSee($order->order_number)
-            ->assertSee('موافقة وتفعيل الاشتراك');
-
-        // 5. Admin clicks Approve -> subscription activates immediately!
-        $this->actingAs($admin, 'web')
-            ->post(route('admin.providers.sub-orders.approve', $order))
-            ->assertRedirect()
-            ->assertSessionHas('success');
-
-        $order->refresh();
-        $provider->refresh();
-        $this->assertSame('approved', $order->status);
-        $this->assertNotNull($order->provider_subscription_id);
-        $this->assertTrue($provider->hasActiveSubscription());
-
-        // Provider can NOW access invoice creation!
-        $this->actingAs($provider, 'provider')
-            ->get(route('provider.invoices.create'))
-            ->assertOk();
-
-        // 6. Second provider pays with updated 350.00 SAR via Tamara -> verified pending approval -> Admin rejects!
         $provider2 = $this->createProvider([
             'email'               => 'direct-sub-2@example.com',
             'phone'               => '0558883344',
+            'approval_status'     => 'approved',
             'subscription_status' => 'inactive',
         ]);
 
@@ -1261,16 +1299,24 @@ class ServiceProviderPortalTest extends TestCase
                 'orderId' => 'tmr-sub-002',
             ]))->assertRedirect(route('provider.subscription'));
 
-        $this->assertSame('paid_pending_approval', $order2->fresh()->status);
-        $this->assertFalse($provider2->fresh()->hasActiveSubscription());
+        $this->assertSame('paid', $order2->fresh()->status);
+        $this->assertTrue($provider2->fresh()->hasActiveSubscription());
+        $this->assertTrue($provider2->fresh()->canOperate());
 
-        // Admin rejects order2 -> stays inactive
+        // Provider 2 can immediately create invoices with ZERO Admin involvement!
+        $this->actingAs($provider2->fresh(), 'provider')
+            ->get(route('provider.invoices.create'))
+            ->assertOk();
+
+        // 8. Admin rejects provider2's account -> immediately blocked from creating invoices even though subscription is active!
         $this->actingAs($admin, 'web')
-            ->post(route('admin.providers.sub-orders.reject', $order2), [
-                'admin_notes' => 'الهوية غير واضحة',
+            ->post(route('admin.providers.reject-account', $provider2), [
+                'rejection_reason' => 'الهوية منتهية الصلاحية',
             ])->assertRedirect();
 
-        $this->assertSame('rejected', $order2->fresh()->status);
-        $this->assertFalse($provider2->fresh()->hasActiveSubscription());
+        $this->assertFalse($provider2->fresh()->isAccountApproved());
+        $this->actingAs($provider2->fresh(), 'provider')
+            ->get(route('provider.invoices.create'))
+            ->assertRedirect(route('provider.dashboard'));
     }
 }

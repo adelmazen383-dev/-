@@ -2,17 +2,19 @@
 
 @section('content')
     @php
-        $activeSub = $provider->hasActiveSubscription();
-        $subStatus = $provider->effectiveSubscriptionStatus();
+        $activeSub  = $provider->hasActiveSubscription();
+        $isApproved = $provider->isAccountApproved();
+        $canOperate = $provider->canOperate();
+        $subStatus  = $provider->effectiveSubscriptionStatus();
     @endphp
 
     <div class="space-y-4">
-        <!-- Slim Executive Subscription Status Strip -->
-        @if($activeSub)
+        <!-- Slim Executive Status Strip (Separates Account Approval vs Self-Service Subscription) -->
+        @if($canOperate)
             <div class="rounded-xl bg-[#064e3b] border border-emerald-700/40 text-white px-4 py-3.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
-                        <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200 text-[11px] font-bold">اشتراك نشط</span>
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200 text-[11px] font-bold">حساب معتمد · اشتراك نشط</span>
                         <span class="text-xs text-emerald-200/90">صالح حتى <strong>{{ $provider->subscription_ends_at->format('Y-m-d') }}</strong> (متبقي {{ $provider->subscriptionDaysRemaining() }} يوم)</span>
                     </div>
                     <h2 class="text-sm sm:text-base font-black mt-1 truncate">مرحباً {{ $provider->business_name }} — خدمة إصدار الفواتير مفعّلة</h2>
@@ -31,49 +33,69 @@
                     </a>
                 </div>
             </div>
+        @elseif(! $isApproved)
+            <div class="rounded-xl bg-[#064e3b] border border-amber-400/45 text-white px-4 py-3.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full {{ $provider->isAccountRejected() ? 'bg-rose-500/25 text-rose-200' : 'bg-amber-400/20 text-amber-200' }} text-[11px] font-bold">
+                            {{ $provider->approvalStatusLabel() }}
+                        </span>
+                        @if($activeSub)
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-400/20 text-emerald-100 text-[11px] font-bold">
+                                اشتراكك مفعّل حتى {{ $provider->subscription_ends_at->format('Y-m-d') }}
+                            </span>
+                        @endif
+                    </div>
+                    <h2 class="text-sm sm:text-base font-black mt-1">
+                        @if($provider->isAccountRejected())
+                            تم رفض اعتماد حسابك من الإدارة
+                        @elseif($activeSub)
+                            اشتراكك مفعّل بنجاح — حسابك بانتظار اعتماد وتفعيل الإدارة
+                        @else
+                            حسابك بانتظار اعتماد وتفعيل الإدارة بعد مراجعة الوثائق
+                        @endif
+                    </h2>
+                    <p class="text-xs text-emerald-100/85 mt-0.5 leading-relaxed">
+                        @if($provider->isAccountRejected() && $provider->rejection_reason)
+                            السبب: {{ $provider->rejection_reason }}
+                        @elseif($activeSub)
+                            تم تسجيل سداد وتفعيل اشتراكك بنجاح. لا يمكن إصدار الفواتير أو العقود قبل اعتماد حسابك من الإدارة.
+                        @else
+                            لا يمكن إصدار الفواتير أو العقود قبل اعتماد الإدارة لحسابك. يمكنك تفعيل اشتراكك مباشرة الآن عبر الدفع الإلكتروني.
+                        @endif
+                    </p>
+                </div>
+                @if(! $activeSub && ! $provider->isAccountRejected())
+                    <a href="{{ route('provider.subscription') }}"
+                       class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs sm:text-sm shadow transition shrink-0">
+                        اشترك الآن
+                    </a>
+                @endif
+            </div>
         @else
             <div class="rounded-xl bg-[#064e3b] border border-emerald-700/50 text-white px-4 py-3.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="min-w-0">
-                    @if(! empty($pendingApprovalOrder))
-                        <div class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/35 text-emerald-100 text-[11px] font-bold">
-                            تم استلام الدفع — بانتظار موافقة الإدارة
-                        </div>
-                        <h2 class="text-sm sm:text-base font-black mt-1">
-                            تم سداد اشتراكك ({{ $pendingApprovalOrder->plan_name }} — {{ number_format((float) $pendingApprovalOrder->amount, 2) }} ر.س)
-                        </h2>
-                        <p class="text-xs text-emerald-100/85 mt-0.5 leading-relaxed">
-                            طلبك الآن قيد المراجعة لدى الإدارة، وبمجرد الموافقة سيتم تفعيل اشتراكك وفتح إصدار الفواتير فوراً.
-                        </p>
-                    @else
-                        <div class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/30 text-amber-200 text-[11px] font-bold">
-                            {{ $provider->subscriptionStatusLabel() }}
-                        </div>
-                        <h2 class="text-sm sm:text-base font-black mt-1">
-                            @if($subStatus === 'expired')
-                                انتهت مدة اشتراكك الشهري
-                            @elseif($subStatus === 'suspended')
-                                تم إيقاف اشتراكك مؤقتاً
-                            @else
-                                اشترك الآن لبدء إصدار الفواتير الإلكترونية
-                            @endif
-                        </h2>
-                        <p class="text-xs text-emerald-100/80 mt-0.5 leading-relaxed">
-                            اختر باقتك وادفع مباشرة إلكترونياً، وسيتم تفعيل اشتراكك فور موافقة الإدارة.
-                        </p>
-                    @endif
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-100 text-[11px] font-bold">حساب معتمد ومفعّل</span>
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-200 text-[11px] font-bold">{{ $provider->subscriptionStatusLabel() }}</span>
+                    </div>
+                    <h2 class="text-sm sm:text-base font-black mt-1">
+                        @if($subStatus === 'expired')
+                            انتهت مدة اشتراكك — جدّد مباشرة الآن
+                        @elseif($subStatus === 'suspended')
+                            تم إيقاف اشتراكك مؤقتاً
+                        @else
+                            حسابك معتمد — اشترك الآن لبدء إصدار الفواتير والعقود فوراً
+                        @endif
+                    </h2>
+                    <p class="text-xs text-emerald-100/80 mt-0.5 leading-relaxed">
+                        ادفع قيمة الباقة إلكترونياً وسيتفعل اشتراكك تلقائياً في نفس اللحظة بدون الحاجة للتواصل معنا.
+                    </p>
                 </div>
-                <div class="flex flex-wrap items-center gap-2 shrink-0">
-                    <a href="{{ route('provider.subscription') }}"
-                       class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs sm:text-sm shadow transition">
-                        {{ ! empty($pendingApprovalOrder) ? 'عرض تفاصيل الطلب' : 'اشترك الآن' }}
-                    </a>
-                    @if(! empty($waSubscribeUrl) && empty($pendingApprovalOrder))
-                        <a href="{{ $waSubscribeUrl }}" target="_blank"
-                           class="inline-flex items-center justify-center px-3.5 py-2 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-white font-extrabold text-xs transition">
-                            استفسار واتساب
-                        </a>
-                    @endif
-                </div>
+                <a href="{{ route('provider.subscription') }}"
+                   class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs sm:text-sm shadow transition shrink-0">
+                    اشترك الآن
+                </a>
             </div>
         @endif
 

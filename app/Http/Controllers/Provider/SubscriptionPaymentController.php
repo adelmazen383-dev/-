@@ -57,8 +57,12 @@ class SubscriptionPaymentController extends Controller
         $res = $this->subPaymentService->verifyAndMarkPaid($order);
 
         if (! empty($res['paid'])) {
-            return redirect()->route('provider.subscription')
-                ->with('success', 'تم تأكيد استلام سداد الاشتراك بنجاح! طلبك الآن بانتظار موافقة الإدارة لتفعيل الحساب فوراً.');
+            $provider->refresh();
+            $msg = $provider->isAccountApproved()
+                ? 'تم سداد وتفعيل اشتراكك بنجاح! يمكنك الآن إصدار الفواتير والعقود فوراً.'
+                : 'تم سداد وتفعيل اشتراكك بنجاح وتسجيل تفاصيل الدفع! حسابك الآن بانتظار اعتماد الإدارة بعد مراجعة الوثائق ليُفتح لك إصدار الفواتير والعقود.';
+
+            return redirect()->route('provider.subscription')->with('success', $msg);
         }
 
         return redirect()->route('provider.subscription')
@@ -66,7 +70,7 @@ class SubscriptionPaymentController extends Controller
     }
 
     /**
-     * Public Telr callback for subscription checkout (verifies server-to-server!).
+     * Public Telr callback for subscription checkout (verifies server-to-server & auto-activates subscription!).
      */
     public function telrCallback(Request $request)
     {
@@ -88,11 +92,12 @@ class SubscriptionPaymentController extends Controller
 
         $res = $this->subPaymentService->verifyAndMarkPaid($order);
         if (! empty($res['paid'])) {
-            return $this->redirectAfterCallback(
-                $order,
-                'success',
-                'تم استلام سداد اشتراكك بنجاح! طلبك الآن بانتظار موافقة الإدارة لتفعيل الاشتراك وفتح إصدار الفواتير فوراً.'
-            );
+            $provider = $order->provider()->first();
+            $msg = ($provider && $provider->isAccountApproved())
+                ? 'تم سداد وتفعيل اشتراكك بنجاح! يمكنك الآن إصدار الفواتير والعقود فوراً.'
+                : 'تم سداد وتفعيل اشتراكك بنجاح وتسجيل تفاصيل الدفع! حسابك بانتظار اعتماد الإدارة بعد مراجعة الوثائق ليُفتح لك إصدار الفواتير والعقود.';
+
+            return $this->redirectAfterCallback($order, 'success', $msg);
         }
 
         return $this->redirectAfterCallback(
@@ -103,7 +108,7 @@ class SubscriptionPaymentController extends Controller
     }
 
     /**
-     * Public Tamara callback for subscription checkout (verifies & authorises server-to-server!).
+     * Public Tamara callback for subscription checkout (verifies & auto-activates subscription!).
      */
     public function tamaraCallback(Request $request)
     {
@@ -125,11 +130,12 @@ class SubscriptionPaymentController extends Controller
 
         $res = $this->subPaymentService->verifyAndMarkPaid($order, $orderId ?: null);
         if (! empty($res['paid'])) {
-            return $this->redirectAfterCallback(
-                $order,
-                'success',
-                'تم تأكيد سداد اشتراكك عبر تمارا بنجاح! طلبك الآن بانتظار موافقة الإدارة لتفعيل الاشتراك فوراً.'
-            );
+            $provider = $order->provider()->first();
+            $msg = ($provider && $provider->isAccountApproved())
+                ? 'تم سداد وتفعيل اشتراكك عبر تمارا بنجاح! يمكنك الآن إصدار الفواتير والعقود فوراً.'
+                : 'تم سداد وتفعيل اشتراكك عبر تمارا بنجاح! حسابك بانتظار اعتماد الإدارة بعد مراجعة الوثائق ليُفتح لك إصدار الفواتير والعقود.';
+
+            return $this->redirectAfterCallback($order, 'success', $msg);
         }
 
         return $this->redirectAfterCallback(

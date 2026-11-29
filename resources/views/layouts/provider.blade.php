@@ -117,6 +117,8 @@
     @php
         $authProvider = Auth::guard('provider')->user();
         $isSubscribed = $authProvider && $authProvider->hasActiveSubscription();
+        $isApproved   = $authProvider && $authProvider->isAccountApproved();
+        $canOperate   = $authProvider && $authProvider->canOperate();
     @endphp
 
     <div id="p-overlay" class="p-overlay" onclick="toggleProviderSidebar()"></div>
@@ -145,15 +147,15 @@
                 فواتيري
             </a>
 
-            @if($isSubscribed)
+            @if($canOperate)
                 <a href="{{ route('provider.invoices.create') }}" class="p-nav-link {{ request()->routeIs('provider.invoices.create') ? 'active' : '' }}">
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                     إنشاء فاتورة جديدة
                 </a>
             @else
-                <a href="{{ route('provider.subscription') }}" class="p-nav-link opacity-75" title="يتطلب اشتراكاً شهرياً نشطاً">
+                <a href="{{ $isApproved ? route('provider.subscription') : route('provider.dashboard') }}" class="p-nav-link opacity-75" title="{{ $isApproved ? 'يتطلب اشتراكاً نشطاً' : 'بانتظار اعتماد الحساب من الإدارة' }}">
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-                    إنشاء فاتورة (يتطلب اشتراك)
+                    {{ ! $isApproved ? 'إنشاء فاتورة (بانتظار الاعتماد)' : 'إنشاء فاتورة (يتطلب اشتراك)' }}
                 </a>
             @endif
 
@@ -166,7 +168,7 @@
 
             <a href="{{ route('provider.subscription') }}" class="p-nav-link {{ request()->routeIs('provider.subscription') ? 'active' : '' }}">
                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                الاشتراك والتواصل
+                باقات الاشتراك
             </a>
 
             <a href="{{ route('provider.wallet') }}" class="p-nav-link {{ request()->routeIs('provider.wallet') ? 'active' : '' }}">
@@ -207,7 +209,11 @@
             </div>
 
             <div class="flex items-center gap-2 shrink-0">
-                @if($isSubscribed)
+                @if(! $isApproved)
+                    <span class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold">
+                        {{ $authProvider?->approvalStatusLabel() }}
+                    </span>
+                @elseif($isSubscribed)
                     <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">
                         اشتراك نشط ({{ $authProvider->subscriptionDaysRemaining() }} يوم)
                     </span>
@@ -263,9 +269,9 @@
             <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
             فواتيري
         </a>
-        <a href="{{ $isSubscribed ? route('provider.invoices.create') : route('provider.subscription') }}" class="flex flex-col items-center justify-center py-1 text-[10.5px] font-extrabold {{ $isSubscribed ? 'text-emerald-700' : 'text-amber-700' }}">
-            <span class="w-9 h-9 -mt-4 rounded-full {{ $isSubscribed ? 'bg-emerald-600 text-white shadow-lg' : 'bg-slate-300 text-slate-600' }} flex items-center justify-center">
-                @if($isSubscribed)
+        <a href="{{ $canOperate ? route('provider.invoices.create') : ($isApproved ? route('provider.subscription') : route('provider.dashboard')) }}" class="flex flex-col items-center justify-center py-1 text-[10.5px] font-extrabold {{ $canOperate ? 'text-emerald-700' : 'text-amber-700' }}">
+            <span class="w-9 h-9 -mt-4 rounded-full {{ $canOperate ? 'bg-emerald-600 text-white shadow-lg' : 'bg-slate-300 text-slate-600' }} flex items-center justify-center">
+                @if($canOperate)
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
                 @else
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>

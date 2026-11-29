@@ -171,6 +171,8 @@ Route::prefix('admin/service-providers')
         Route::get('/{provider}/documents/{docKey}', [ServiceProviderAdminController::class, 'downloadDocument'])->name('document');
         Route::post('/{provider}/subscription/activate', [ServiceProviderAdminController::class, 'activateSubscription'])->name('subscription.activate');
         Route::post('/{provider}/subscription/suspend', [ServiceProviderAdminController::class, 'suspendSubscription'])->name('subscription.suspend');
+        Route::post('/{provider}/approve-account', [ServiceProviderAdminController::class, 'approveAccount'])->name('approve-account');
+        Route::post('/{provider}/reject-account', [ServiceProviderAdminController::class, 'rejectAccount'])->name('reject-account');
         Route::post('/{provider}/toggle-active', [ServiceProviderAdminController::class, 'toggleActive'])->name('toggle-active');
         Route::post('/{provider}/wallet/settle', [ServiceProviderAdminController::class, 'settleWallet'])->name('wallet.settle');
     });

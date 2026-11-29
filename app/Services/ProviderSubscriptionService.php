@@ -13,15 +13,16 @@ class ProviderSubscriptionService
      */
     public function activate(
         ServiceProvider $provider,
-        int $adminId,
+        ?int $adminId = null,
         int $months = 1,
         float $amount = 0.00,
         ?string $reference = null,
-        ?string $notes = null
+        ?string $notes = null,
+        ?string $customPlanName = null
     ): ProviderSubscription {
         $months = max(1, min(24, $months));
 
-        return DB::transaction(function () use ($provider, $adminId, $months, $amount, $reference, $notes) {
+        return DB::transaction(function () use ($provider, $adminId, $months, $amount, $reference, $notes, $customPlanName) {
             $locked = ServiceProvider::whereKey($provider->id)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -33,9 +34,9 @@ class ProviderSubscriptionService
 
             $endsAt = $startsAt->copy()->addMonths($months);
 
-            $planLabel = $months === 1
+            $planLabel = $customPlanName ?: ($months === 1
                 ? 'اشتراك شهري (شهر واحد)'
-                : "اشتراك ({$months} أشهر)";
+                : "اشتراك ({$months} أشهر)");
 
             $subscription = ProviderSubscription::create([
                 'service_provider_id' => $locked->id,

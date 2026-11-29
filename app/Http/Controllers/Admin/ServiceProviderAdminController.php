@@ -61,16 +61,31 @@ class ServiceProviderAdminController extends Controller
 
         $recentProviders = ServiceProvider::latest()->take(6)->get();
         $recentInvoices = ProviderInvoice::with('provider')->latest()->take(8)->get();
-        $pendingApprovalOrders = ProviderSubscriptionOrder::with('provider')
-            ->where('status', ProviderSubscriptionOrder::STATUS_PAID_PENDING_APPROVAL)
+
+        // Accounts awaiting Admin KYC verification & activation
+        $pendingAccounts = ServiceProvider::where('approval_status', 'pending')
+            ->with(['subscriptionOrders' => fn ($q) => $q->whereIn('status', [
+                ProviderSubscriptionOrder::STATUS_PAID,
+                ProviderSubscriptionOrder::STATUS_APPROVED,
+            ])->latest('paid_at')])
+            ->latest()
+            ->get();
+
+        // Complete log of direct online subscription payments (when paid + full payment details)
+        $recentPaidOrders = ProviderSubscriptionOrder::with(['provider', 'subscription'])
+            ->whereIn('status', [
+                ProviderSubscriptionOrder::STATUS_PAID,
+                ProviderSubscriptionOrder::STATUS_APPROVED,
+            ])
             ->latest('paid_at')
+            ->take(15)
             ->get();
 
         $byServiceType = [];
         foreach (ProviderServiceType::cases() as $type) {
             $byServiceType[$type->value] = [
-                'enum' =>$type,
-                'count' =>ServiceProvider::where('service_type', $type->value)->count(),
+                'enum' => $type,
+                'count' => ServiceProvider::where('service_type', $type->value)->count(),
             ];
         }
 
@@ -87,7 +102,8 @@ class ServiceProviderAdminController extends Controller
             'providersWithBalance',
             'recentProviders',
             'recentInvoices',
-            'pendingApprovalOrders',
+            'pendingAccounts',
+            'recentPaidOrders',
             'byServiceType'
         ));
     }
@@ -132,6 +148,10 @@ class ServiceProviderAdminController extends Controller
             };
         }
 
+        if ($request->filled('approval_status') && in_array($request->approval_status, ['pending', 'approved', 'rejected'], true)) {
+            $query->where('approval_status', $request->approval_status);
+        }
+
         $providers = $query->paginate(15)->withQueryString();
         $serviceTypes = ProviderServiceType::options();
 
@@ -143,8 +163,9 @@ class ServiceProviderAdminController extends Controller
      */
     public function show(ServiceProvider $provider)
     {
+        $provider->load('approvedByAdmin');
         $subscriptions = $provider->subscriptions()->with('activatedByAdmin')->latest()->take(15)->get();
-        $subscriptionOrders = $provider->subscriptionOrders()->with('approvedByAdmin')->latest()->take(15)->get();
+        $subscriptionOrders = $provider->subscriptionOrders()->with(['approvedByAdmin', 'subscription'])->latest()->take(20)->get();
         $transactions = $provider->walletTransactions()->with(['invoice', 'admin'])->latest()->take(20)->get();
         $invoices = $provider->invoices()->latest()->paginate(10);
         $contracts = $provider->isServicedSuites() ? $provider->contracts()->latest()->take(15)->get() : collect();
@@ -152,6 +173,44 @@ class ServiceProviderAdminController extends Controller
         $serviceTypes = ProviderServiceType::options();
 
         return view('admin.providers.show', compact('provider', 'subscriptions', 'subscriptionOrders', 'transactions', 'invoices', 'contracts', 'subConfig', 'serviceTypes'));
+    }
+
+    /**
+     * Admin approves & activates a provider's account (KYC verification gate).
+     * Once approved, if their subscription is paid & active, invoices and contracts unlock immediately.
+     */
+    public function approveAccount(ServiceProvider $provider)
+    {
+        $provider->update([
+            'is_active'        => true,
+            'approval_status'  => 'approved',
+            'approved_by'      => (int) Auth::id(),
+            'approved_at'      => now(),
+            'rejection_reason' => null,
+        ]);
+
+        $extra = $provider->hasActiveSubscription()
+            ? ' وبما أن اشتراكه مفعّل مسبقاً، أصبح بإمكانه إصدار الفواتير والعقود فوراً.'
+            : ' ويمكنه الآن الاشتراك مباشرة من حسابه لبدء إصدار الفواتير والعقود.';
+
+        return back()->with('success', 'تم اعتماد وتفعيل حساب ' . $provider->business_name . ' بنجاح.' . $extra);
+    }
+
+    /**
+     * Admin rejects a provider's account (blocks issuing invoices & contracts even if subscription was paid).
+     */
+    public function rejectAccount(Request $request, ServiceProvider $provider)
+    {
+        $reason = trim((string) $request->input('rejection_reason', ''));
+
+        $provider->update([
+            'approval_status'  => 'rejected',
+            'approved_by'      => (int) Auth::id(),
+            'approved_at'      => now(),
+            'rejection_reason' => $reason !== '' ? $reason : 'البيانات أو الوثائق المرفوعة غير مكتملة.',
+        ]);
+
+        return back()->with('success', 'تم رفض اعتماد حساب ' . $provider->business_name . ' ولن يتمكن من إصدار الفواتير أو العقود.');
     }
 
     /**

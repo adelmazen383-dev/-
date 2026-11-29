@@ -3,13 +3,19 @@
 
     <div class="space-y-5">
         <div class="card">
-            <form method="GET" class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <form method="GET" class="grid grid-cols-1 sm:grid-cols-5 gap-3">
                 <input type="text" name="search" value="{{ request('search') }}" class="form-input" placeholder="بحث بالاسم، النشاط، الجوال أو البريد...">
                 <select name="service_type" class="form-input">
                     <option value="">كل أنواع الخدمات (4)</option>
                     @foreach($serviceTypes as $t)
-                        <option value="{{ $t['value'] }}" {{ request('service_type') === $t['value'] ? 'selected' : '' }}>{{ $t['icon'] }} {{ $t['label'] }}</option>
+                        <option value="{{ $t['value'] }}" {{ request('service_type') === $t['value'] ? 'selected' : '' }}>{{ $t['label'] }}</option>
                     @endforeach
+                </select>
+                <select name="approval_status" class="form-input">
+                    <option value="">كل حالات الاعتماد</option>
+                    <option value="pending" {{ request('approval_status') === 'pending' ? 'selected' : '' }}>بانتظار الاعتماد</option>
+                    <option value="approved" {{ request('approval_status') === 'approved' ? 'selected' : '' }}>معتمد ومفعّل</option>
+                    <option value="rejected" {{ request('approval_status') === 'rejected' ? 'selected' : '' }}>مرفوض</option>
                 </select>
                 <select name="sub_status" class="form-input">
                     <option value="">كل حالات الاشتراك</option>
@@ -19,7 +25,7 @@
                     <option value="suspended" {{ request('sub_status') === 'suspended' ? 'selected' : '' }}>موقوف</option>
                 </select>
                 <div class="flex gap-2">
-                    <button type="submit" class="btn btn-indigo flex-1">تصفية</button>
+                    <button type="submit" class="btn btn-emerald flex-1">تصفية</button>
                     <a href="{{ route('admin.providers.index') }}" class="btn btn-ghost">إعادة</a>
                 </div>
             </form>
@@ -69,11 +75,16 @@
                                         </span>
                                     </td>
                                     <td>
-                                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold {{ $p->hasActiveSubscription() ? 'bg-emerald-100 text-emerald-800' : ($p->effectiveSubscriptionStatus() === 'expired' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800') }}">
-                                            {{ $p->subscriptionStatusLabel() }}
+                                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold {{ $p->isAccountApproved() ? 'bg-emerald-100 text-emerald-800' : ($p->isAccountRejected() ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-900') }}">
+                                            {{ $p->approvalStatusLabel() }}
                                         </span>
+                                        <div class="mt-1">
+                                            <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold {{ $p->hasActiveSubscription() ? 'bg-emerald-50 text-emerald-800' : ($p->effectiveSubscriptionStatus() === 'expired' ? 'bg-rose-50 text-rose-800' : 'bg-slate-100 text-slate-600') }}">
+                                                الاشتراك: {{ $p->subscriptionStatusLabel() }}
+                                            </span>
+                                        </div>
                                         @if($p->subscription_ends_at)
-                                            <div class="text-[11px] text-slate-500 mt-0.5">حتى {{ $p->subscription_ends_at->format('Y-m-d') }}</div>
+                                            <div class="text-[10.5px] text-slate-500 mt-0.5">حتى {{ $p->subscription_ends_at->format('Y-m-d') }}</div>
                                         @endif
                                     </td>
                                     <td class="text-xs font-bold">

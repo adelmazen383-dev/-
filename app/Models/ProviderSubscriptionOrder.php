@@ -8,6 +8,7 @@ use Illuminate\Support\Str;
 class ProviderSubscriptionOrder extends Model
 {
     public const STATUS_PENDING_PAYMENT       = 'pending_payment';
+    public const STATUS_PAID                  = 'paid';
     public const STATUS_PAID_PENDING_APPROVAL = 'paid_pending_approval';
     public const STATUS_APPROVED              = 'approved';
     public const STATUS_REJECTED              = 'rejected';
@@ -80,6 +81,11 @@ class ProviderSubscriptionOrder extends Model
         return $this->status === self::STATUS_PENDING_PAYMENT;
     }
 
+    public function isPaid(): bool
+    {
+        return in_array($this->status, [self::STATUS_PAID, self::STATUS_APPROVED], true);
+    }
+
     public function isPaidPendingApproval(): bool
     {
         return $this->status === self::STATUS_PAID_PENDING_APPROVAL;
@@ -87,7 +93,7 @@ class ProviderSubscriptionOrder extends Model
 
     public function isApproved(): bool
     {
-        return $this->status === self::STATUS_APPROVED;
+        return in_array($this->status, [self::STATUS_PAID, self::STATUS_APPROVED], true);
     }
 
     public function isRejected(): bool
@@ -100,13 +106,19 @@ class ProviderSubscriptionOrder extends Model
         return $this->status === self::STATUS_FAILED;
     }
 
+    public function gatewayReference(): ?string
+    {
+        return $this->telr_order_ref ?: $this->tamara_order_id;
+    }
+
     public function statusLabel(): string
     {
         return match ($this->status) {
             self::STATUS_PENDING_PAYMENT       => 'بانتظار إتمام الدفع',
-            self::STATUS_PAID_PENDING_APPROVAL => 'مدفوع — بانتظار موافقة الإدارة',
-            self::STATUS_APPROVED              => 'معتمد ومفعّل',
-            self::STATUS_REJECTED              => 'مرفوض من الإدارة',
+            self::STATUS_PAID                  => 'مدفوع ومفعّل تلقائياً',
+            self::STATUS_PAID_PENDING_APPROVAL => 'مدفوع',
+            self::STATUS_APPROVED              => 'مدفوع ومفعّل',
+            self::STATUS_REJECTED              => 'مرفوض',
             self::STATUS_FAILED                => 'فشل / ملغى',
             default                            => $this->status,
         };

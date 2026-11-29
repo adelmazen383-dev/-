@@ -180,8 +180,9 @@ class AuthController extends Controller
             'bank_account_name' =>trim($validated['bank_account_name']),
             'iban' =>strtoupper(preg_replace('/\s+/', '', $validated['iban'])),
             'bank_owner_confirmed' =>$request->boolean('bank_owner_confirmed'),
-            'is_active' =>true,
-            'subscription_status' =>'inactive',
+            'is_active' => true,
+            'approval_status' => 'pending',
+            'subscription_status' => 'inactive',
             'wallet_balance' =>0.00,
             'total_earned' =>0.00,
             'total_settled' =>0.00,
@@ -211,7 +212,7 @@ class AuthController extends Controller
         $request->session()->regenerate();
 
         return redirect()->route('provider.dashboard')
-            ->with('success', 'تم تسجيل حسابك ورفع وثائقك بنجاح! ستراجع الإدارة بياناتك وبمجرد تفعيل الاشتراك الشهري سيتاح لك إنشاء الفواتير فوراً.');
+            ->with('success', 'تم تسجيل حسابك ورفع وثائقك بنجاح! حسابك الآن بانتظار اعتماد وتفعيل الإدارة، ويمكنك الاشتراك مباشرة في أي باقة من صفحة الباقات.');
     }
 
     /* ── Logout ── */

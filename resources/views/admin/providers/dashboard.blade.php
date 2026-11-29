@@ -33,52 +33,62 @@
             </div>
         </div>
 
-        <!-- Paid Subscription Orders Awaiting Admin Approval -->
-        @if($pendingApprovalOrders->isNotEmpty())
+        <!-- Accounts Awaiting Admin KYC Approval & Activation -->
+        @if($pendingAccounts->isNotEmpty())
             <div class="bg-amber-50/90 rounded-xl border-2 border-amber-400 overflow-hidden shadow-xs">
-                <div class="px-4 py-3 border-b border-amber-200 flex items-center justify-between gap-2">
+                <div class="px-4 py-3 border-b border-amber-200 flex items-center justify-between gap-2 flex-wrap">
                     <div class="flex items-center gap-2">
                         <span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></span>
                         <h3 class="text-xs sm:text-sm font-black text-amber-950">
-                            طلبات اشتراك مدفوعة إلكترونياً بانتظار موافقتك ({{ $pendingApprovalOrders->count() }})
+                            حسابات بانتظار الاعتماد والتفعيل ({{ $pendingAccounts->count() }})
                         </h3>
                     </div>
-                    <span class="text-[11px] font-bold text-amber-800">راجع الوثائق ثم اضغط موافقة للتفعيل الفوري</span>
+                    <span class="text-[11px] font-bold text-amber-800">لا يمكنهم إصدار فواتير أو عقود قبل اعتمادك حتى لو دفعوا الاشتراك</span>
                 </div>
                 <div class="divide-y divide-amber-200/70 bg-white">
-                    @foreach($pendingApprovalOrders as $ord)
+                    @foreach($pendingAccounts as $acc)
+                        @php $lastPaid = $acc->subscriptionOrders->first(); @endphp
                         <div class="px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                             <div class="min-w-0">
                                 <div class="flex items-center gap-2 flex-wrap">
-                                    <a href="{{ route('admin.providers.show', $ord->provider) }}" class="text-sm font-black text-slate-900 hover:text-emerald-700">
-                                        {{ $ord->provider?->business_name }}
+                                    <a href="{{ route('admin.providers.show', $acc) }}" class="text-sm font-black text-slate-900 hover:text-emerald-700">
+                                        {{ $acc->business_name }}
                                     </a>
-                                    <span class="text-xs text-slate-500">({{ $ord->provider?->name }})</span>
-                                    <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-black tabular-nums">
-                                        مدفوع {{ number_format((float) $ord->amount, 2) }} ر.س
+                                    <span class="text-xs text-slate-500">({{ $acc->name }})</span>
+                                    <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold">
+                                        {{ $acc->service_type_label }}
                                     </span>
+                                    @if($acc->hasActiveSubscription())
+                                        <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-black tabular-nums">
+                                            مشترك ومدفوع{{ $lastPaid ? ' (' . number_format((float) $lastPaid->amount, 2) . ' ر.س)' : '' }}
+                                        </span>
+                                    @else
+                                        <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[11px] font-bold">
+                                            لم يشترك بعد
+                                        </span>
+                                    @endif
                                 </div>
-                                <div class="text-[11.5px] text-slate-600 mt-0.5">
-                                    الباقة: <strong>{{ $ord->plan_name }}</strong> ({{ $ord->duration_months }} شهر) ·
-                                    {{ $ord->paymentMethodLabel() }} ·
-                                    رقم الطلب: <span class="font-mono font-bold">{{ $ord->order_number }}</span>
-                                    @if($ord->paid_at) · وقت الدفع: {{ $ord->paid_at->format('Y-m-d H:i') }} @endif
+                                <div class="text-[11.5px] text-slate-500 mt-0.5">
+                                    تاريخ التسجيل: {{ $acc->created_at->format('Y-m-d H:i') }}
+                                    @if($lastPaid && $lastPaid->paid_at)
+                                        · <strong class="text-emerald-800">تاريخ دفع الاشتراك: {{ $lastPaid->paid_at->format('Y-m-d H:i') }} ({{ $lastPaid->plan_name }})</strong>
+                                    @endif
                                 </div>
                             </div>
 
                             <div class="flex flex-wrap items-center gap-2 shrink-0">
-                                <a href="{{ route('admin.providers.show', $ord->provider) }}" class="btn btn-ghost btn-sm">
+                                <a href="{{ route('admin.providers.show', $acc) }}" class="btn btn-ghost btn-sm">
                                     مراجعة الوثائق
                                 </a>
-                                <form method="POST" action="{{ route('admin.providers.sub-orders.approve', $ord) }}"
-                                      onsubmit="return confirm('تأكيد الموافقة وتفعيل اشتراك {{ $ord->provider?->business_name }} ({{ $ord->plan_name }}) الآن؟')">
+                                <form method="POST" action="{{ route('admin.providers.approve-account', $acc) }}"
+                                      onsubmit="return confirm('تأكيد اعتماد وتفعيل حساب {{ $acc->business_name }}؟')">
                                     @csrf
                                     <button type="submit" class="btn btn-emerald btn-sm">
-                                        موافقة وتفعيل الاشتراك
+                                        اعتماد وتفعيل الحساب
                                     </button>
                                 </form>
-                                <form method="POST" action="{{ route('admin.providers.sub-orders.reject', $ord) }}"
-                                      onsubmit="return confirm('هل أنت متأكد من رفض طلب الاشتراك هذا؟')">
+                                <form method="POST" action="{{ route('admin.providers.reject-account', $acc) }}"
+                                      onsubmit="return confirm('هل أنت متأكد من رفض حساب {{ $acc->business_name }}؟')">
                                     @csrf
                                     <button type="submit" class="btn btn-rose btn-sm">
                                         رفض
@@ -235,6 +245,63 @@
                     </div>
                 @endif
             </div>
+        </div>
+
+        <!-- Recent Direct Subscription Payments Log (Exact Time & Gateway Details) -->
+        <div class="bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
+                <h3 class="text-xs sm:text-sm font-black text-slate-900">سجل مدفوعات الاشتراكات الإلكترونية (التاريخ والتفاصيل)</h3>
+                <a href="{{ route('admin.providers.subscription-settings.index') }}" class="text-xs font-bold text-emerald-700 hover:underline">إدارة الأسعار ←</a>
+            </div>
+            @if($recentPaidOrders->isEmpty())
+                <div class="px-4 py-7 text-center text-xs font-semibold text-slate-400">
+                    لا توجد مدفوعات اشتراكات إلكترونية مسجلة حتى الآن
+                </div>
+            @else
+                <div class="overflow-x-auto">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>رقم العملية</th>
+                                <th>مقدم الخدمة</th>
+                                <th>الباقة والمدة</th>
+                                <th>المبلغ المدفوع</th>
+                                <th>وسيلة الدفع والمرجع</th>
+                                <th>تاريخ ووقت الدفع</th>
+                                <th>حالة الحساب</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($recentPaidOrders as $ord)
+                                <tr>
+                                    <td class="font-mono text-xs font-bold text-emerald-800 whitespace-nowrap">{{ $ord->order_number }}</td>
+                                    <td>
+                                        <a href="{{ route('admin.providers.show', $ord->provider) }}" class="font-bold text-slate-900 hover:text-emerald-700">
+                                            {{ $ord->provider?->business_name }}
+                                        </a>
+                                    </td>
+                                    <td class="text-xs font-bold">{{ $ord->plan_name }} ({{ $ord->duration_months }} شهر)</td>
+                                    <td class="font-black text-emerald-700 tabular-nums whitespace-nowrap">{{ number_format((float) $ord->amount, 2) }} ر.س</td>
+                                    <td class="text-xs text-slate-600">
+                                        <div>{{ $ord->paymentMethodLabel() }}</div>
+                                        @if($ord->gatewayReference())
+                                            <div class="font-mono text-[10.5px] text-slate-400" dir="ltr">{{ $ord->gatewayReference() }}</div>
+                                        @endif
+                                    </td>
+                                    <td class="text-xs font-bold text-slate-700 whitespace-nowrap" dir="ltr">
+                                        {{ $ord->paid_at?->format('Y-m-d H:i') ?? $ord->created_at->format('Y-m-d H:i') }}
+                                    </td>
+                                    <td>
+                                        <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold {{ $ord->provider?->isAccountApproved() ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200' }}">
+                                            {{ $ord->provider?->approvalStatusLabel() }}
+                                        </span>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
         </div>
 
         <!-- Recent Provider Invoices -->

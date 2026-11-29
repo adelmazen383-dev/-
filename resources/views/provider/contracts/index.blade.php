@@ -24,16 +24,20 @@
                 </button>
             </form>
 
-            @if($provider->hasActiveSubscription())
+            @if($provider->canOperate())
                 <a href="{{ route('provider.contracts.create') }}"
                    class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-[#064e3b] hover:bg-emerald-800 text-white text-xs font-black shadow-xs transition shrink-0">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
                     إنشاء عقد جديد
                 </a>
+            @elseif(! $provider->isAccountApproved())
+                <span class="inline-flex items-center justify-center px-4 py-2.5 rounded-lg bg-amber-100 text-amber-900 text-xs font-extrabold shrink-0">
+                    بانتظار اعتماد الحساب من الإدارة
+                </span>
             @else
                 <a href="{{ route('provider.subscription') }}"
                    class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-amber-100 text-amber-900 text-xs font-extrabold shrink-0">
-                    فعّل الاشتراك لإنشاء عقد
+                    اشترك لإنشاء عقد
                 </a>
             @endif
         </div>

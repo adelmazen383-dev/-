@@ -63,20 +63,7 @@ class ProviderSubscriptionPaymentService
 
         $price = round((float) $plan['price'], 2);
         if ($price <= 0) {
-            return ['success' => false, 'error' => 'سعر هذه الباقة غير مهيأ للدفع الإلكتروني بعد. يُرجى التواصل مع الإدارة.'];
-        }
-
-        // Prevent duplicate paid request while one is already awaiting Admin approval
-        $existingPendingApproval = $provider->subscriptionOrders()
-            ->where('status', ProviderSubscriptionOrder::STATUS_PAID_PENDING_APPROVAL)
-            ->latest()
-            ->first();
-
-        if ($existingPendingApproval) {
-            return [
-                'success' => false,
-                'error'   => 'لديك بالفعل طلب اشتراك مدفوع (' . $existingPendingApproval->plan_name . ') بانتظار موافقة الإدارة وتفعيله.',
-            ];
+            return ['success' => false, 'error' => 'سعر هذه الباقة غير مهيأ للدفع الإلكتروني بعد.'];
         }
 
         $method = $method === 'tamara' ? 'tamara' : 'telr';
@@ -289,11 +276,15 @@ class ProviderSubscriptionPaymentService
 
     /**
      * Verify payment server-to-server with Telr or Tamara.
-     * Upon verified payment, moves order to `paid_pending_approval` ONLY (does NOT auto-activate subscription!).
+     * Upon verified payment:
+     * 1. Auto-activates/extends the provider's subscription IMMEDIATELY with ZERO Admin contact.
+     * 2. Logs exact paid_at timestamp, amount, plan, payment method, and gateway reference for Admin.
+     * 3. Does NOT alter `service_providers.approval_status` — Admin MUST still approve the account
+     *    before the provider is allowed to issue invoices or contracts.
      */
     public function verifyAndMarkPaid(ProviderSubscriptionOrder $order, ?string $tamaraOrderId = null): array
     {
-        if ($order->isPaidPendingApproval() || $order->isApproved()) {
+        if ($order->isPaid()) {
             return ['success' => true, 'paid' => true, 'order' => $order];
         }
 
@@ -425,16 +416,26 @@ class ProviderSubscriptionPaymentService
         DB::transaction(function () use ($order, $extra) {
             $locked = ProviderSubscriptionOrder::whereKey($order->id)->lockForUpdate()->firstOrFail();
 
-            if (in_array($locked->status, [
-                ProviderSubscriptionOrder::STATUS_PAID_PENDING_APPROVAL,
-                ProviderSubscriptionOrder::STATUS_APPROVED,
-            ], true)) {
+            if ($locked->isPaid()) {
                 return;
             }
 
+            $provider = $locked->provider()->firstOrFail();
+
+            $subscription = $this->subscriptionService->activate(
+                $provider,
+                null,
+                (int) $locked->duration_months,
+                (float) $locked->amount,
+                $locked->order_number,
+                'تفعيل تلقائي بعد السداد الإلكتروني (' . $locked->paymentMethodLabel() . ')',
+                $locked->plan_name
+            );
+
             $locked->update(array_merge($extra, [
-                'status'  => ProviderSubscriptionOrder::STATUS_PAID_PENDING_APPROVAL,
-                'paid_at' => $locked->paid_at ?: now(),
+                'status'                   => ProviderSubscriptionOrder::STATUS_PAID,
+                'paid_at'                  => $locked->paid_at ?: now(),
+                'provider_subscription_id' => $subscription->id,
             ]));
         });
     }

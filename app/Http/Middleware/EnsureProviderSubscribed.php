@@ -12,12 +12,34 @@ class EnsureProviderSubscribed
     {
         $provider = Auth::guard('provider')->user();
 
-        if (!$provider || !$provider->hasActiveSubscription()) {
-            $status = $provider?->effectiveSubscriptionStatus() ?? 'inactive';
+        if (! $provider) {
+            return redirect()->route('login');
+        }
+
+        // 1. Admin Account Approval Gate (STRICT — even if provider paid & activated subscription!)
+        if (! $provider->isAccountApproved()) {
+            if ($provider->isAccountRejected()) {
+                $message = 'تم رفض اعتماد حسابك من قبل الإدارة.' . ($provider->rejection_reason ? ' السبب: ' . $provider->rejection_reason : '');
+            } elseif ($provider->hasActiveSubscription()) {
+                $message = 'اشتراكك مفعّل بنجاح، ولكن حسابك لا يزال بانتظار اعتماد وتفعيل الإدارة بعد مراجعة الوثائق. لا يمكنك إصدار الفواتير أو العقود قبل موافقة الإدارة على الحساب.';
+            } else {
+                $message = 'حسابك بانتظار اعتماد وتفعيل الإدارة بعد مراجعة الوثائق. لا يمكنك إصدار الفواتير أو العقود قبل موافقة الإدارة وتفعيل الاشتراك.';
+            }
+
+            if ($request->expectsJson()) {
+                return response()->json(['error' => $message], 403);
+            }
+
+            return redirect()->route('provider.dashboard')->with('error', $message);
+        }
+
+        // 2. Active Paid Subscription Gate
+        if (! $provider->hasActiveSubscription()) {
+            $status = $provider->effectiveSubscriptionStatus();
             $message = match ($status) {
-                'expired'   => 'انتهت مدة اشتراكك الشهري. يُرجى تجديد الاشتراك مع الإدارة لتتمكن من إنشاء فواتير جديدة.',
-                'suspended' => 'تم إيقاف اشتراكك مؤقتاً من قبل الإدارة. يُرجى التواصل مع الإدارة لإعادة التفعيل.',
-                default     => 'يجب تفعيل الاشتراك الشهري أولاً لتتمكن من إنشاء فواتير للعملاء. تواصل مع الإدارة لتفعيل اشتراكك فوراً.',
+                'expired'   => 'انتهت مدة اشتراكك الشهري. يُرجى تجديد الاشتراك مباشرة من صفحة الباقات لفتح إصدار الفواتير والعقود.',
+                'suspended' => 'تم إيقاف اشتراكك مؤقتاً من قبل الإدارة.',
+                default     => 'يجب الاشتراك أولاً لتتمكن من إصدار الفواتير أو العقود. يمكنك الاشتراك مباشرة من صفحة الباقات.',
             };
 
             if ($request->expectsJson()) {

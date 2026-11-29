@@ -43,7 +43,7 @@
                     طباعة
                 </a>
 
-                @if($provider->isServicedSuites() && $provider->hasActiveSubscription())
+                @if($provider->isServicedSuites() && $provider->canOperate())
                     <a href="{{ route('provider.contracts.create', ['invoice_id' => $invoice->id]) }}"
                        class="px-3.5 py-2 rounded-xl bg-[#064e3b] hover:bg-emerald-800 text-white text-xs font-extrabold transition">
                         إنشاء عقد إلكتروني لهذه الفاتورة

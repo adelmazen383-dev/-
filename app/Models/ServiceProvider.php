@@ -37,6 +37,10 @@ class ServiceProvider extends Authenticatable
         'iban',
         'bank_owner_confirmed',
         'is_active',
+        'approval_status',
+        'approved_by',
+        'approved_at',
+        'rejection_reason',
         'subscription_status',
         'subscription_starts_at',
         'subscription_ends_at',
@@ -56,6 +60,7 @@ class ServiceProvider extends Authenticatable
         return [
             'password'               => 'hashed',
             'is_active'              => 'boolean',
+            'approved_at'            => 'datetime',
             'bank_owner_confirmed'   => 'boolean',
             'subscription_starts_at' => 'datetime',
             'subscription_ends_at'   => 'datetime',
@@ -96,6 +101,47 @@ class ServiceProvider extends Authenticatable
     public function contracts(): HasMany
     {
         return $this->hasMany(ProviderContract::class, 'service_provider_id');
+    }
+
+    public function approvedByAdmin()
+    {
+        return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    /* ── Account Approval Helpers (Admin KYC Gate) ── */
+
+    public function isAccountApproved(): bool
+    {
+        return $this->is_active && $this->approval_status === 'approved';
+    }
+
+    public function isAccountPending(): bool
+    {
+        return ($this->approval_status ?: 'pending') === 'pending';
+    }
+
+    public function isAccountRejected(): bool
+    {
+        return $this->approval_status === 'rejected';
+    }
+
+    public function approvalStatusLabel(): string
+    {
+        return match ($this->approval_status ?: 'pending') {
+            'approved' => 'حساب معتمد ومفعّل',
+            'rejected' => 'مرفوض من الإدارة',
+            default    => 'بانتظار اعتماد الإدارة',
+        };
+    }
+
+    /**
+     * Provider can issue invoices and contracts ONLY when BOTH:
+     * 1. Their account/documents have been approved by Admin (`approval_status === 'approved'`)
+     * 2. They have an active paid subscription (`hasActiveSubscription() === true`)
+     */
+    public function canOperate(): bool
+    {
+        return $this->isAccountApproved() && $this->hasActiveSubscription();
     }
 
     /* ── Service Type Helpers ── */

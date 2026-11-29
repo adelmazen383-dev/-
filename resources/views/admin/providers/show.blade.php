@@ -13,8 +13,11 @@
                     @if($provider->property_kind)
                         <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">{{ $provider->property_kind }}</span>
                     @endif
-                    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold {{ $provider->hasActiveSubscription() ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800' }}">
-                        {{ $provider->subscriptionStatusLabel() }}
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold {{ $provider->isAccountApproved() ? 'bg-emerald-100 text-emerald-800' : ($provider->isAccountRejected() ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-900') }}">
+                        {{ $provider->approvalStatusLabel() }}
+                    </span>
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold {{ $provider->hasActiveSubscription() ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700' }}">
+                        الاشتراك: {{ $provider->subscriptionStatusLabel() }}
                     </span>
                 </div>
                 <p class="text-xs text-slate-600 mt-1.5">
@@ -30,9 +33,45 @@
                 <form method="POST" action="{{ route('admin.providers.toggle-active', $provider) }}">
                     @csrf
                     <button type="submit" class="btn {{ $provider->is_active ? 'btn-rose' : 'btn-emerald' }} btn-sm">
-                        {{ $provider->is_active ? 'إيقاف الحساب' : 'إعادة تفعيل الحساب' }}
+                        {{ $provider->is_active ? 'إيقاف الدخول' : 'إعادة فتح الدخول' }}
                     </button>
                 </form>
+            </div>
+        </div>
+
+        <!-- Admin Account Approval & Verification Gate Card -->
+        <div class="rounded-xl p-4 {{ $provider->isAccountApproved() ? 'bg-emerald-50 border border-emerald-200' : ($provider->isAccountRejected() ? 'bg-rose-50 border border-rose-300' : 'bg-amber-50 border-2 border-amber-400') }} flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div>
+                <div class="text-sm font-black {{ $provider->isAccountApproved() ? 'text-emerald-950' : ($provider->isAccountRejected() ? 'text-rose-900' : 'text-amber-950') }}">
+                    حالة اعتماد الحساب (مراجعة الوثائق): {{ $provider->approvalStatusLabel() }}
+                </div>
+                <p class="text-xs text-slate-700 mt-1">
+                    @if($provider->isAccountApproved())
+                        تم اعتماد الحساب{{ $provider->approvedByAdmin ? ' بواسطة ' . $provider->approvedByAdmin->name : '' }}{{ $provider->approved_at ? ' في ' . $provider->approved_at->format('Y-m-d H:i') : '' }}.
+                        {{ $provider->hasActiveSubscription() ? 'يمكنه الآن إصدار الفواتير والعقود.' : 'بمجرد سداد الاشتراك الإلكتروني سيُفتح له إصدار الفواتير والعقود تلقائياً.' }}
+                    @elseif($provider->isAccountRejected())
+                        سبب الرفض: <strong>{{ $provider->rejection_reason ?: 'غير محدد' }}</strong> — ممنوع من إصدار الفواتير والعقود.
+                    @else
+                        لا يمكن لمقدم الخدمة إصدار أي فواتير أو عقود قبل موافقتك واعتماد الحساب هنا (حتى لو دفع الاشتراك إلكترونياً).
+                    @endif
+                </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                @if(! $provider->isAccountApproved())
+                    <form method="POST" action="{{ route('admin.providers.approve-account', $provider) }}"
+                          onsubmit="return confirm('تأكيد اعتماد وتفعيل حساب {{ $provider->business_name }}؟')">
+                        @csrf
+                        <button type="submit" class="btn btn-emerald">اعتماد وتفعيل الحساب الآن</button>
+                    </form>
+                @endif
+                @if(! $provider->isAccountRejected())
+                    <form method="POST" action="{{ route('admin.providers.reject-account', $provider) }}" class="flex items-center gap-1.5"
+                          onsubmit="return confirm('هل أنت متأكد من رفض اعتماد حساب {{ $provider->business_name }}؟')">
+                        @csrf
+                        <input type="text" name="rejection_reason" placeholder="سبب الرفض (اختياري)" class="form-input py-1.5 text-xs w-44">
+                        <button type="submit" class="btn btn-rose btn-sm">رفض الحساب</button>
+                    </form>
+                @endif
             </div>
         </div>
 
@@ -132,44 +171,44 @@
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <!-- Monthly Subscription Control -->
             <div class="card border-emerald-200">
-                <h3 class="text-sm font-black text-slate-900 mb-3">إدارة الاشتراك الشهري (تفعيل إصدار الفواتير)</h3>
+                <h3 class="text-sm font-black text-slate-900 mb-3">الاشتراك الشهري وسجل الدفع الإلكتروني</h3>
 
-                @php
-                    $actionableSubOrders = $subscriptionOrders->filter(fn ($o) => $o->isPaidPendingApproval() || $o->isPendingPayment());
-                @endphp
-                @if($actionableSubOrders->isNotEmpty())
-                    <div class="mb-4 space-y-2.5">
-                        @foreach($actionableSubOrders as $ord)
-                            <div class="p-3 rounded-xl {{ $ord->isPaidPendingApproval() ? 'bg-amber-50 border-2 border-amber-400' : 'bg-slate-50 border border-slate-200' }} text-xs space-y-2">
+                @if($subscriptionOrders->isNotEmpty())
+                    <div class="mb-4 space-y-2">
+                        <div class="text-xs font-extrabold text-slate-700">تفاصيل مدفوعات الاشتراك الإلكترونية:</div>
+                        @foreach($subscriptionOrders as $ord)
+                            <div class="p-3 rounded-xl {{ $ord->isPaid() ? 'bg-emerald-50/70 border border-emerald-200' : 'bg-slate-50 border border-slate-200' }} text-xs space-y-1">
                                 <div class="flex items-center justify-between gap-2 flex-wrap">
-                                    <strong class="text-slate-900">{{ $ord->plan_name }} — {{ number_format((float) $ord->amount, 2) }} ر.س</strong>
-                                    <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold {{ $ord->isPaidPendingApproval() ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700' }}">
+                                    <strong class="text-slate-900">{{ $ord->plan_name }} — {{ number_format((float) $ord->amount, 2) }} ر.س ({{ $ord->duration_months }} شهر)</strong>
+                                    <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold {{ $ord->isPaid() ? 'bg-emerald-100 text-emerald-800' : ($ord->isPendingPayment() ? 'bg-amber-100 text-amber-900' : 'bg-rose-100 text-rose-800') }}">
                                         {{ $ord->statusLabel() }}
                                     </span>
                                 </div>
                                 <div class="text-[11px] text-slate-600">
-                                    رقم الطلب: <span class="font-mono font-bold">{{ $ord->order_number }}</span> · {{ $ord->paymentMethodLabel() }}
-                                    @if($ord->paid_at) · تم السداد: {{ $ord->paid_at->format('Y-m-d H:i') }} @endif
+                                    رقم العملية: <span class="font-mono font-bold">{{ $ord->order_number }}</span> ·
+                                    الوسيلة: <strong>{{ $ord->paymentMethodLabel() }}</strong>
+                                    @if($ord->gatewayReference())
+                                        · مرجع البوابة: <span class="font-mono" dir="ltr">{{ $ord->gatewayReference() }}</span>
+                                    @endif
                                 </div>
-                                <div class="flex flex-wrap items-center gap-2 pt-1">
-                                    @if($ord->isPaidPendingApproval())
-                                        <form method="POST" action="{{ route('admin.providers.sub-orders.approve', $ord) }}"
-                                              onsubmit="return confirm('تأكيد الموافقة وتفعيل اشتراك {{ $provider->business_name }} ({{ $ord->plan_name }}) الآن؟')">
-                                            @csrf
-                                            <button type="submit" class="btn btn-emerald btn-sm">موافقة وتفعيل الاشتراك الآن</button>
-                                        </form>
-                                        <form method="POST" action="{{ route('admin.providers.sub-orders.reject', $ord) }}"
-                                              onsubmit="return confirm('هل أنت متأكد من رفض هذا الطلب؟')">
-                                            @csrf
-                                            <button type="submit" class="btn btn-rose btn-sm">رفض الطلب</button>
-                                        </form>
-                                    @elseif($ord->isPendingPayment())
+                                <div class="text-[11px] text-slate-600">
+                                    @if($ord->paid_at)
+                                        تاريخ ووقت الدفع: <strong dir="ltr">{{ $ord->paid_at->format('Y-m-d H:i:s') }}</strong>
+                                    @else
+                                        تاريخ إنشاء الطلب: <strong dir="ltr">{{ $ord->created_at->format('Y-m-d H:i') }}</strong>
+                                    @endif
+                                    @if($ord->subscription)
+                                        · التفعيل: من {{ $ord->subscription->starts_at->format('Y-m-d') }} إلى {{ $ord->subscription->ends_at->format('Y-m-d') }}
+                                    @endif
+                                </div>
+                                @if($ord->isPendingPayment())
+                                    <div class="pt-1">
                                         <form method="POST" action="{{ route('admin.providers.sub-orders.verify', $ord) }}">
                                             @csrf
                                             <button type="submit" class="btn btn-ghost btn-sm">التحقق من حالة الدفع لدى البوابة</button>
                                         </form>
-                                    @endif
-                                </div>
+                                    </div>
+                                @endif
                             </div>
                         @endforeach
                     </div>
