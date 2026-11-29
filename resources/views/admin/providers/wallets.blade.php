@@ -32,25 +32,25 @@
                 <div class="space-y-3">
                     @foreach($providersWithBalance as $p)
                         <div class="p-4 rounded-xl border border-indigo-200 bg-indigo-50/30 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                            <div>
+                            <div class="min-w-0 flex-1">
                                 <div class="flex items-center gap-2 flex-wrap">
                                     <a href="{{ route('admin.providers.show', $p) }}" class="text-base font-black text-slate-900 hover:text-indigo-700">{{ $p->business_name }}</a>
                                     <span class="text-xs text-slate-500">({{ $p->name }})</span>
                                 </div>
-                                <div class="text-xs text-slate-600 mt-1">
-                                    البنك: <strong>{{ $p->bank_name ?: 'غير محدد' }}</strong>·
-                                    صاحب الحساب: <strong>{{ $p->bank_account_name ?: 'غير محدد' }}</strong>·
-                                    IBAN: <strong class="font-mono text-indigo-800" dir="ltr">{{ $p->iban ?: 'غير محدد' }}</strong>
+                                <div class="text-xs text-slate-600 mt-1 break-words">
+                                    البنك: <strong>{{ $p->bank_name ?: 'غير محدد' }}</strong> ·
+                                    صاحب الحساب: <strong>{{ $p->bank_account_name ?: 'غير محدد' }}</strong> ·
+                                    IBAN: <strong class="font-mono text-indigo-800 break-all" dir="ltr">{{ $p->iban ?: 'غير محدد' }}</strong>
                                 </div>
                             </div>
 
                             <form method="POST" action="{{ route('admin.providers.wallet.settle', $p) }}"
-                                  class="flex flex-wrap items-center gap-2 shrink-0"
+                                  class="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 w-full lg:w-auto lg:shrink-0"
                                   onsubmit="return confirm('تأكيد تحويل مبلغ {{ number_format((float) $p->wallet_balance, 2) }} ر.س وتصفير محفظة {{ $p->business_name }}؟')">
                                 @csrf
                                 <input type="hidden" name="settle_mode" value="full">
-                                <input type="text" name="reference" placeholder="مرجع الحوالة (اختياري)" class="form-input w-44 text-xs">
-                                <button type="submit" class="btn btn-emerald">
+                                <input type="text" name="reference" placeholder="مرجع الحوالة (اختياري)" class="form-input w-full sm:w-44 text-xs">
+                                <button type="submit" class="btn btn-emerald w-full sm:w-auto">
                                     تحويل {{ number_format((float) $p->wallet_balance, 2) }} ر.س وتصفير المحفظة
                                 </button>
                             </form>

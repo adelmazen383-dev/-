@@ -1,38 +1,38 @@
 <x-app-layout>
     <x-slot name="header">ملف مقدم الخدمة: {{ $provider->business_name }}</x-slot>
 
-    <div class="space-y-6">
+    <div class="space-y-4 sm:space-y-6 min-w-0 max-w-full">
         <!-- Top Header & Account Toggle -->
-        <div class="card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-                <div class="flex items-center gap-2 flex-wrap">
-                    <h2 class="text-lg font-black text-slate-900">{{ $provider->business_name }}</h2>
-                    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold border {{ $provider->serviceTypeEnum()->badgeClasses() }}">
-                        {{ $provider->serviceTypeEnum()->icon() }} {{ $provider->service_type_label }}
+        <div class="card flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+            <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                    <h2 class="text-base sm:text-lg font-black text-slate-900 break-words">{{ $provider->business_name }}</h2>
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs font-bold border {{ $provider->serviceTypeEnum()->badgeClasses() }}">
+                        {{ $provider->service_type_label }}
                     </span>
                     @if($provider->property_kind)
-                        <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">{{ $provider->property_kind }}</span>
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">{{ $provider->property_kind }}</span>
                     @endif
-                    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold {{ $provider->isAccountApproved() ? 'bg-emerald-100 text-emerald-800' : ($provider->isAccountRejected() ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-900') }}">
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs font-bold {{ $provider->isAccountApproved() ? 'bg-emerald-100 text-emerald-800' : ($provider->isAccountRejected() ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-900') }}">
                         {{ $provider->approvalStatusLabel() }}
                     </span>
-                    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold {{ $provider->hasActiveSubscription() ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700' }}">
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs font-bold {{ $provider->hasActiveSubscription() ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700' }}">
                         الاشتراك: {{ $provider->subscriptionStatusLabel() }}
                     </span>
                 </div>
-                <p class="text-xs text-slate-600 mt-1.5">
-                    صاحب النشاط: <strong>{{ $provider->name }}</strong>·
-                    الجوال: <strong dir="ltr">{{ $provider->phone }}</strong>·
-                    البريد: <strong dir="ltr">{{ $provider->email }}</strong>
-                    @if($provider->city) · المدينة: <strong>{{ $provider->city }}</strong>@endif
-                </p>
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 mt-2 break-words">
+                    <span>صاحب النشاط: <strong>{{ $provider->name }}</strong></span>
+                    <span>الجوال: <strong dir="ltr">{{ $provider->phone }}</strong></span>
+                    <span class="break-all">البريد: <strong dir="ltr">{{ $provider->email }}</strong></span>
+                    @if($provider->city) <span>المدينة: <strong>{{ $provider->city }}</strong></span>@endif
+                </div>
             </div>
 
-            <div class="flex items-center gap-2 shrink-0">
-                <a href="{{ route('admin.providers.index') }}" class="btn btn-ghost btn-sm">← القائمة</a>
-                <form method="POST" action="{{ route('admin.providers.toggle-active', $provider) }}">
+            <div class="flex flex-wrap items-center gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+                <a href="{{ route('admin.providers.index') }}" class="btn btn-ghost btn-sm flex-1 sm:flex-initial">القائمة</a>
+                <form method="POST" action="{{ route('admin.providers.toggle-active', $provider) }}" class="flex-1 sm:flex-initial">
                     @csrf
-                    <button type="submit" class="btn {{ $provider->is_active ? 'btn-rose' : 'btn-emerald' }} btn-sm">
+                    <button type="submit" class="btn {{ $provider->is_active ? 'btn-rose' : 'btn-emerald' }} btn-sm w-full">
                         {{ $provider->is_active ? 'إيقاف الدخول' : 'إعادة فتح الدخول' }}
                     </button>
                 </form>
@@ -40,12 +40,12 @@
         </div>
 
         <!-- Admin Account Approval & Verification Gate Card -->
-        <div class="rounded-xl p-4 {{ $provider->isAccountApproved() ? 'bg-emerald-50 border border-emerald-200' : ($provider->isAccountRejected() ? 'bg-rose-50 border border-rose-300' : 'bg-amber-50 border-2 border-amber-400') }} flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div>
-                <div class="text-sm font-black {{ $provider->isAccountApproved() ? 'text-emerald-950' : ($provider->isAccountRejected() ? 'text-rose-900' : 'text-amber-950') }}">
+        <div class="rounded-xl p-3.5 sm:p-4 {{ $provider->isAccountApproved() ? 'bg-emerald-50 border border-emerald-200' : ($provider->isAccountRejected() ? 'bg-rose-50 border border-rose-300' : 'bg-amber-50 border-2 border-amber-400') }} flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 min-w-0 max-w-full">
+            <div class="min-w-0 flex-1">
+                <div class="text-sm font-black {{ $provider->isAccountApproved() ? 'text-emerald-950' : ($provider->isAccountRejected() ? 'text-rose-900' : 'text-amber-950') }} leading-snug">
                     حالة اعتماد الحساب (مراجعة الوثائق): {{ $provider->approvalStatusLabel() }}
                 </div>
-                <p class="text-xs text-slate-700 mt-1">
+                <p class="text-xs text-slate-700 mt-1 leading-relaxed break-words">
                     @if($provider->isAccountApproved())
                         تم اعتماد الحساب{{ $provider->approvedByAdmin ? ' بواسطة ' . $provider->approvedByAdmin->name : '' }}{{ $provider->approved_at ? ' في ' . $provider->approved_at->format('Y-m-d H:i') : '' }}.
                         {{ $provider->hasActiveSubscription() ? 'يمكنه الآن إصدار الفواتير والعقود.' : 'بمجرد سداد الاشتراك الإلكتروني سيُفتح له إصدار الفواتير والعقود تلقائياً.' }}
@@ -56,20 +56,20 @@
                     @endif
                 </p>
             </div>
-            <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <div class="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 w-full lg:w-auto lg:shrink-0">
                 @if(! $provider->isAccountApproved())
-                    <form method="POST" action="{{ route('admin.providers.approve-account', $provider) }}"
+                    <form method="POST" action="{{ route('admin.providers.approve-account', $provider) }}" class="w-full sm:w-auto"
                           onsubmit="return confirm('تأكيد اعتماد وتفعيل حساب {{ $provider->business_name }}؟')">
                         @csrf
-                        <button type="submit" class="btn btn-emerald">اعتماد وتفعيل الحساب الآن</button>
+                        <button type="submit" class="btn btn-emerald w-full sm:w-auto whitespace-nowrap">اعتماد وتفعيل الحساب الآن</button>
                     </form>
                 @endif
                 @if(! $provider->isAccountRejected())
-                    <form method="POST" action="{{ route('admin.providers.reject-account', $provider) }}" class="flex items-center gap-1.5"
+                    <form method="POST" action="{{ route('admin.providers.reject-account', $provider) }}" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto"
                           onsubmit="return confirm('هل أنت متأكد من رفض اعتماد حساب {{ $provider->business_name }}؟')">
                         @csrf
-                        <input type="text" name="rejection_reason" placeholder="سبب الرفض (اختياري)" class="form-input py-1.5 text-xs w-44">
-                        <button type="submit" class="btn btn-rose btn-sm">رفض الحساب</button>
+                        <input type="text" name="rejection_reason" placeholder="سبب الرفض (اختياري)" class="form-input py-2 sm:py-1.5 text-xs w-full sm:w-44">
+                        <button type="submit" class="btn btn-rose btn-sm w-full sm:w-auto whitespace-nowrap py-2 sm:py-1.5">رفض الحساب</button>
                     </form>
                 @endif
             </div>
@@ -117,16 +117,16 @@
                                             <span class="text-[11px] font-black text-rose-800">ملف PDF جاهز للعرض</span>
                                         </a>
                                     @endif
-                                    <div class="p-3 flex items-center justify-between gap-2 bg-white">
-                                        <span class="text-xs font-extrabold text-slate-800 truncate">{{ $docInfo['label'] }}</span>
+                                    <div class="p-3 flex flex-wrap items-center justify-between gap-2 bg-white">
+                                        <span class="text-xs font-extrabold text-slate-800 min-w-0 break-words">{{ $docInfo['label'] }}</span>
                                         <div class="flex items-center gap-1.5 shrink-0">
                                             <a href="{{ $docUrl }}" target="_blank"
                                                class="px-2.5 py-1 rounded-lg bg-sky-50 text-sky-800 hover:bg-sky-100 text-[11px] font-bold">
-                                                فتح ↗
+                                                فتح
                                             </a>
                                             <a href="{{ $docUrl }}?download=1"
                                                class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 text-[11px] font-bold">
-                                                تحميل 
+                                                تحميل
                                             </a>
                                         </div>
                                     </div>
@@ -184,11 +184,11 @@
                                         {{ $ord->statusLabel() }}
                                     </span>
                                 </div>
-                                <div class="text-[11px] text-slate-600">
-                                    رقم العملية: <span class="font-mono font-bold">{{ $ord->order_number }}</span> ·
+                                <div class="text-[11px] text-slate-600 break-words">
+                                    رقم العملية: <span class="font-mono font-bold break-all">{{ $ord->order_number }}</span> ·
                                     الوسيلة: <strong>{{ $ord->paymentMethodLabel() }}</strong>
                                     @if($ord->gatewayReference())
-                                        · مرجع البوابة: <span class="font-mono" dir="ltr">{{ $ord->gatewayReference() }}</span>
+                                        · مرجع البوابة: <span class="font-mono break-all" dir="ltr">{{ $ord->gatewayReference() }}</span>
                                     @endif
                                 </div>
                                 <div class="text-[11px] text-slate-600">
@@ -233,7 +233,7 @@
                             12 => (float) ($subConfig['plans'][12]['price'] ?? 1799),
                         ];
                     @endphp
-                    <div class="grid grid-cols-2 gap-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="form-label">مدة الاشتراك</label>
                             <select name="duration_months" id="admin_sub_duration" class="form-input"
@@ -249,7 +249,7 @@
                             <input type="number" step="0.01" min="0" id="admin_sub_amount" name="amount" value="{{ number_format($planPrices[1], 2, '.', '') }}" class="form-input font-bold" dir="ltr">
                         </div>
                     </div>
-                    <div class="grid grid-cols-2 gap-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="form-label">مرجع السداد (اختياري)</label>
                             <input type="text" name="payment_reference" class="form-input" placeholder="رقم الحوالة">
@@ -278,18 +278,18 @@
             <!-- Wallet Settlement & Zeroing -->
             <div class="card border-indigo-200">
                 <h3 class="text-sm font-black text-slate-900 mb-3">محفظة مقدم الخدمة والتحويل والتصفير</h3>
-                <div class="grid grid-cols-3 gap-2.5 mb-4 text-center">
-                    <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200">
-                        <div class="text-[11px] font-bold text-indigo-700">الرصيد الحالي</div>
-                        <div class="text-lg font-black text-indigo-900 mt-0.5">{{ number_format((float) $provider->wallet_balance, 2) }}</div>
+                <div class="grid grid-cols-3 gap-2 sm:gap-2.5 mb-4 text-center">
+                    <div class="p-2 sm:p-3 rounded-xl bg-indigo-50 border border-indigo-200 min-w-0">
+                        <div class="text-[10px] sm:text-[11px] font-bold text-indigo-700">الرصيد الحالي</div>
+                        <div class="text-sm sm:text-lg font-black text-indigo-900 mt-0.5 truncate" dir="ltr">{{ number_format((float) $provider->wallet_balance, 2) }}</div>
                     </div>
-                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                        <div class="text-[11px] font-bold text-slate-500">إجمالي الأرباح</div>
-                        <div class="text-lg font-black text-slate-800 mt-0.5">{{ number_format((float) $provider->total_earned, 2) }}</div>
+                    <div class="p-2 sm:p-3 rounded-xl bg-slate-50 border border-slate-200 min-w-0">
+                        <div class="text-[10px] sm:text-[11px] font-bold text-slate-500">إجمالي الأرباح</div>
+                        <div class="text-sm sm:text-lg font-black text-slate-800 mt-0.5 truncate" dir="ltr">{{ number_format((float) $provider->total_earned, 2) }}</div>
                     </div>
-                    <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
-                        <div class="text-[11px] font-bold text-emerald-700">تم تحويله</div>
-                        <div class="text-lg font-black text-emerald-800 mt-0.5">{{ number_format((float) $provider->total_settled, 2) }}</div>
+                    <div class="p-2 sm:p-3 rounded-xl bg-emerald-50 border border-emerald-200 min-w-0">
+                        <div class="text-[10px] sm:text-[11px] font-bold text-emerald-700">تم تحويله</div>
+                        <div class="text-sm sm:text-lg font-black text-emerald-800 mt-0.5 truncate" dir="ltr">{{ number_format((float) $provider->total_settled, 2) }}</div>
                     </div>
                 </div>
 
@@ -498,10 +498,10 @@
                 @else
                     <div class="space-y-2 text-xs">
                         @foreach($transactions as $tx)
-                            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2">
-                                <div>
+                            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2 min-w-0">
+                                <div class="min-w-0 flex-1">
                                     <div class="font-extrabold {{ $tx->type === 'credit' ? 'text-emerald-700' : 'text-indigo-700' }}">{{ $tx->typeLabel() }}</div>
-                                    <div class="text-[11px] text-slate-500">{{ $tx->reference }} · {{ $tx->notes }}</div>
+                                    <div class="text-[11px] text-slate-500 break-words">{{ $tx->reference }} · {{ $tx->notes }}</div>
                                     <div class="text-[10px] text-slate-400">{{ $tx->created_at->format('Y-m-d H:i') }}</div>
                                 </div>
                                 <div class="text-left shrink-0">
@@ -523,15 +523,15 @@
                 @else
                     <div class="space-y-2 text-xs">
                         @foreach($subscriptions as $sub)
-                            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2">
-                                <div>
-                                    <div class="font-extrabold text-slate-900">{{ $sub->plan_name }}</div>
-                                    <div class="text-[11px] text-slate-500">
+                            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2 min-w-0">
+                                <div class="min-w-0 flex-1">
+                                    <div class="font-extrabold text-slate-900 break-words">{{ $sub->plan_name }}</div>
+                                    <div class="text-[11px] text-slate-500 break-words">
                                         {{ $sub->starts_at->format('Y-m-d') }} ← {{ $sub->ends_at->format('Y-m-d') }}
                                         @if($sub->activatedByAdmin) · بواسطة: {{ $sub->activatedByAdmin->name }} @endif
                                     </div>
                                 </div>
-                                <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold {{ $sub->status === 'active' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600' }}">
+                                <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold shrink-0 {{ $sub->status === 'active' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600' }}">
                                     {{ $sub->status === 'active' ? 'نشط' : 'منتهي/ملغي' }}
                                 </span>
                             </div>

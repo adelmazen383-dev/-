@@ -13,10 +13,15 @@
 
     <style>
         * { font-family: 'Cairo', sans-serif; box-sizing: border-box; }
+        html {
+            max-width: 100%;
+            overflow-x: clip;
+        }
         body {
             background: #f1f5f9;
             color: #0f172a;
-            overflow-x: hidden;
+            max-width: 100%;
+            overflow-x: clip;
             font-size: 13.5px;
         }
         .p-sidebar {
@@ -56,16 +61,29 @@
         }
         .p-main {
             margin-right: 256px;
+            width: calc(100% - 256px);
+            max-width: calc(100% - 256px);
+            min-width: 0;
             min-height: 100vh;
             display: flex;
             flex-direction: column;
+        }
+        .p-main > main {
+            min-width: 0;
+            max-width: 100%;
         }
         .p-card {
             background: #ffffff;
             border: 1px solid #e2e8f0;
             border-radius: 16px;
             padding: 18px;
+            min-width: 0;
+            max-width: 100%;
             box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        }
+        .overflow-x-auto {
+            max-width: 100%;
+            -webkit-overflow-scrolling: touch;
         }
         .p-input {
             width: 100%;
@@ -95,7 +113,13 @@
             .p-sidebar { transform: translateX(100%); }
             .p-sidebar.open { transform: translateX(0); }
             .p-overlay.open { display: block; }
-            .p-main { margin-right: 0; padding-bottom: 76px; }
+            .p-main {
+                margin-right: 0;
+                width: 100%;
+                max-width: 100%;
+                padding-bottom: 76px;
+            }
+            .p-card { padding: 14px; }
             .p-bottom-nav {
                 display: grid;
                 grid-template-columns: repeat(5, 1fr);
@@ -238,7 +262,7 @@
             </div>
         </header>
 
-        <main class="p-4 sm:p-6 flex-1 max-w-6xl w-full mx-auto">
+        <main class="p-3 sm:p-6 flex-1 min-w-0 max-w-6xl w-full mx-auto">
             @if(session('success'))
                 <div class="mb-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 text-sm font-bold">
                     {{ session('success') }}

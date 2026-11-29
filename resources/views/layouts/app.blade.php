@@ -15,10 +15,15 @@
         :root {
             --sidebar-width: 250px;
         }
+        html {
+            max-width: 100%;
+            overflow-x: clip;
+        }
         body {
             background: #f8fafc;
             color: #1e293b;
-            overflow-x: hidden;
+            max-width: 100%;
+            overflow-x: clip;
             font-size: 13.5px;
             line-height: 1.5;
         }
@@ -143,10 +148,22 @@
         /* ===== Main Content ===== */
         .main-content {
             margin-right: var(--sidebar-width);
+            width: calc(100% - var(--sidebar-width));
+            max-width: calc(100% - var(--sidebar-width));
+            min-width: 0;
             min-height: 100vh;
             transition: margin 0.25s ease;
             display: flex;
             flex-direction: column;
+        }
+        .main-content > main {
+            min-width: 0;
+            width: 100%;
+            max-width: 100%;
+        }
+        .overflow-x-auto {
+            max-width: 100%;
+            -webkit-overflow-scrolling: touch;
         }
 
         /* ===== Top Bar ===== */
@@ -171,6 +188,8 @@
             border: 1px solid #e2e8f0;
             border-radius: 12px;
             padding: 18px 20px;
+            min-width: 0;
+            max-width: 100%;
             transition: all 0.2s ease;
             box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.03);
         }
@@ -339,7 +358,13 @@
         @media (max-width: 1024px) {
             .sidebar { transform: translateX(100%); }
             .sidebar.open { transform: translateX(0); }
-            .main-content { margin-right: 0; }
+            .main-content {
+                margin-right: 0;
+                width: 100%;
+                max-width: 100%;
+            }
+            .topbar-content { padding: 10px 14px; gap: 10px; }
+            .card { padding: 14px; }
             .mobile-overlay.open { display: block; }
         }
     </style>
@@ -474,22 +499,22 @@
         <!-- Top Bar -->
         <header class="topbar">
             <div class="topbar-content">
-                <div class="flex items-center gap-3">
-                    <button onclick="toggleSidebar()" class="lg:hidden text-slate-600 hover:text-slate-800 transition">
+                <div class="flex items-center gap-3 min-w-0 flex-1">
+                    <button onclick="toggleSidebar()" class="lg:hidden text-slate-600 hover:text-slate-800 transition shrink-0 p-1 -mr-1">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
                     </button>
-                    <div>
-                        <h1 class="text-base sm:text-lg font-bold text-slate-800">{{ $header ?? 'لوحة التحكم' }}</h1>
+                    <div class="min-w-0 flex-1">
+                        <h1 class="text-sm sm:text-lg font-bold text-slate-800 truncate">{{ $header ?? 'لوحة التحكم' }}</h1>
                     </div>
                 </div>
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-2 shrink-0">
                     <span class="text-xs text-slate-500 font-medium hidden sm:inline">{{ now()->locale('ar')->translatedFormat('l j F Y') }}</span>
                 </div>
             </div>
         </header>
 
         <!-- Page Content -->
-        <main class="p-4 sm:p-6 flex-1">
+        <main class="p-3 sm:p-6 flex-1 min-w-0 w-full max-w-full">
             @if(session('success'))
                 <div class="alert alert-success">
                     <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
