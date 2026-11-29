@@ -51,13 +51,13 @@
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">تاريخ البداية *</label>
-                        <input type="datetime-local" name="start_date" value="{{ old('start_date', $contract->start_date?->format('Y-m-d\TH:i')) }}" required class="p-input">
+                        <label for="start_date" class="block text-xs font-bold text-slate-700 mb-1">تاريخ ووقت البداية *</label>
+                        <input type="datetime-local" id="start_date" name="start_date" value="{{ old('start_date', $contract->start_date?->format('Y-m-d\TH:i')) }}" data-placeholder="اختر تاريخ ووقت بداية العقد" required class="p-input">
                         @error('start_date') <p class="text-rose-600 text-xs font-bold mt-1">{{ $message }}</p> @enderror
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">تاريخ النهاية *</label>
-                        <input type="datetime-local" name="end_date" value="{{ old('end_date', $contract->end_date?->format('Y-m-d\TH:i')) }}" required class="p-input">
+                        <label for="end_date" class="block text-xs font-bold text-slate-700 mb-1">تاريخ ووقت النهاية *</label>
+                        <input type="datetime-local" id="end_date" name="end_date" value="{{ old('end_date', $contract->end_date?->format('Y-m-d\TH:i')) }}" data-placeholder="اختر تاريخ ووقت نهاية العقد" required class="p-input">
                         @error('end_date') <p class="text-rose-600 text-xs font-bold mt-1">{{ $message }}</p> @enderror
                     </div>
                     <div>

@@ -1,4 +1,5 @@
 import './bootstrap';
+import './date-time-picker';
 
 import Alpine from 'alpinejs';
 

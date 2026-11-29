@@ -1,3 +1,244 @@
+@import 'flatpickr/dist/flatpickr.min.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* ===== Thiqa RTL Arabic Date & Time Picker ===== */
+.thiqa-dt-wrap {
+    position: relative;
+    width: 100%;
+    display: flex;
+    align-items: center;
+}
+
+.thiqa-dt-input {
+    width: 100%;
+    cursor: pointer !important;
+    padding-left: 42px !important;
+    padding-right: 12px !important;
+    text-align: right !important;
+    font-weight: 700;
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+}
+
+.thiqa-dt-input::placeholder {
+    color: #94a3b8;
+    font-weight: 500;
+}
+
+.thiqa-dt-input.thiqa-dt-invalid {
+    border-color: #e11d48 !important;
+    box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.16) !important;
+}
+
+.thiqa-dt-icon-btn {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 28px;
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #059669;
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    padding: 0;
+}
+
+.thiqa-dt-icon-btn:hover {
+    background: #059669;
+    color: #ffffff;
+    border-color: #059669;
+}
+
+.thiqa-dt-icon {
+    width: 15px;
+    height: 15px;
+}
+
+.thiqa-dt-clear-btn {
+    position: absolute;
+    left: 44px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 22px;
+    height: 22px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    line-height: 1;
+    color: #64748b;
+    background: #f1f5f9;
+    border: none;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    padding: 0;
+}
+
+.thiqa-dt-clear-btn:hover {
+    background: #fee2e2;
+    color: #be123c;
+}
+
+.thiqa-dt-clear-btn.hidden {
+    display: none !important;
+}
+
+/* Flatpickr Popup Theme — Thiqa Deep Emerald */
+.flatpickr-calendar {
+    font-family: 'Cairo', sans-serif !important;
+    direction: ltr;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 16px !important;
+    box-shadow: 0 20px 45px rgba(15, 23, 42, 0.18) !important;
+    overflow: hidden;
+    max-width: calc(100vw - 24px);
+    z-index: 9999 !important;
+}
+
+.flatpickr-months {
+    background: linear-gradient(135deg, #064e3b 0%, #047857 100%) !important;
+    padding: 8px 6px !important;
+    align-items: center;
+}
+
+.flatpickr-months .flatpickr-month {
+    color: #ffffff !important;
+    fill: #ffffff !important;
+    height: 36px !important;
+}
+
+.flatpickr-current-month {
+    font-size: 14px !important;
+    font-weight: 800 !important;
+    padding-top: 4px !important;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+
+.flatpickr-current-month .flatpickr-monthDropdown-months {
+    background: rgba(255, 255, 255, 0.14) !important;
+    color: #ffffff !important;
+    font-weight: 800 !important;
+    border-radius: 8px;
+    padding: 2px 6px !important;
+    border: 1px solid rgba(255, 255, 255, 0.25) !important;
+    font-family: 'Cairo', sans-serif !important;
+}
+
+.flatpickr-current-month .flatpickr-monthDropdown-months option {
+    background-color: #064e3b !important;
+    color: #ffffff !important;
+}
+
+.flatpickr-current-month input.cur-year {
+    color: #ffffff !important;
+    font-weight: 800 !important;
+}
+
+.flatpickr-months .flatpickr-prev-month,
+.flatpickr-months .flatpickr-next-month {
+    color: #ffffff !important;
+    fill: #ffffff !important;
+    padding: 8px 10px !important;
+    top: 6px !important;
+}
+
+.flatpickr-months .flatpickr-prev-month:hover svg,
+.flatpickr-months .flatpickr-next-month:hover svg {
+    fill: #a7f3d0 !important;
+}
+
+.flatpickr-weekdays {
+    background: #f8fafc !important;
+    border-bottom: 1px solid #e2e8f0;
+    height: 34px !important;
+}
+
+span.flatpickr-weekday {
+    color: #475569 !important;
+    font-weight: 800 !important;
+    font-size: 11px !important;
+    background: transparent !important;
+}
+
+.flatpickr-days {
+    padding: 6px 4px !important;
+}
+
+.flatpickr-day {
+    border-radius: 10px !important;
+    font-weight: 700 !important;
+    font-size: 13px !important;
+    color: #1e293b !important;
+    height: 38px !important;
+    line-height: 38px !important;
+}
+
+.flatpickr-day:hover {
+    background: #ecfdf5 !important;
+    border-color: #a7f3d0 !important;
+    color: #064e3b !important;
+}
+
+.flatpickr-day.today {
+    border-color: #059669 !important;
+    color: #047857 !important;
+    font-weight: 900 !important;
+}
+
+.flatpickr-day.selected,
+.flatpickr-day.startRange,
+.flatpickr-day.endRange,
+.flatpickr-day.selected:hover {
+    background: #059669 !important;
+    border-color: #059669 !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 10px rgba(5, 150, 105, 0.3);
+}
+
+.flatpickr-day.flatpickr-disabled,
+.flatpickr-day.prevMonthDay,
+.flatpickr-day.nextMonthDay {
+    color: #cbd5e1 !important;
+}
+
+.flatpickr-time {
+    border-top: 1px solid #e2e8f0 !important;
+    background: #f8fafc !important;
+    height: 48px !important;
+    max-height: 48px !important;
+    line-height: 48px !important;
+}
+
+.flatpickr-time input {
+    font-family: 'Cairo', sans-serif !important;
+    font-size: 15px !important;
+    font-weight: 800 !important;
+    color: #0f172a !important;
+}
+
+.flatpickr-time .flatpickr-am-pm {
+    font-family: 'Cairo', sans-serif !important;
+    font-weight: 900 !important;
+    font-size: 14px !important;
+    color: #064e3b !important;
+    background: #ecfdf5 !important;
+    border-left: 1px solid #d1fae5;
+}
+
+.flatpickr-time .flatpickr-am-pm:hover,
+.flatpickr-time .flatpickr-am-pm:focus {
+    background: #d1fae5 !important;
+}

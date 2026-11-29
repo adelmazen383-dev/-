@@ -56,11 +56,11 @@
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 mb-1">تاريخ التصوير</label>
-                                <input type="date" name="service_details[session_date]" value="{{ old('service_details.session_date') }}" class="p-input">
+                                <input type="date" name="service_details[session_date]" value="{{ old('service_details.session_date') }}" data-placeholder="اختر تاريخ التصوير" class="p-input">
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 mb-1">وقت الحضور</label>
-                                <input type="time" name="service_details[arrival_time]" value="{{ old('service_details.arrival_time') }}" class="p-input" dir="ltr">
+                                <input type="time" name="service_details[arrival_time]" value="{{ old('service_details.arrival_time') }}" data-placeholder="اختر وقت الحضور" class="p-input">
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 mb-1">مدة التصوير</label>
@@ -112,11 +112,11 @@
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 mb-1">تاريخ المناسبة</label>
-                                <input type="date" name="service_details[event_date]" value="{{ old('service_details.event_date') }}" class="p-input">
+                                <input type="date" name="service_details[event_date]" value="{{ old('service_details.event_date') }}" data-placeholder="اختر تاريخ المناسبة" class="p-input">
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 mb-1">وقت المناسبة</label>
-                                <input type="time" name="service_details[event_time]" value="{{ old('service_details.event_time') }}" class="p-input" dir="ltr">
+                                <input type="time" name="service_details[event_time]" value="{{ old('service_details.event_time') }}" data-placeholder="اختر وقت المناسبة" class="p-input">
                             </div>
                             <div class="sm:col-span-2">
                                 <label class="block text-xs font-bold text-slate-700 mb-1">اسم المنسق المسؤول</label>
@@ -159,11 +159,11 @@
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 mb-1">تاريخ الدخول</label>
-                                <input type="date" id="check_in_date" name="service_details[check_in_date]" value="{{ old('service_details.check_in_date') }}" onchange="calcNights()" class="p-input">
+                                <input type="date" id="check_in_date" name="service_details[check_in_date]" value="{{ old('service_details.check_in_date') }}" data-placeholder="اختر تاريخ الدخول" onchange="calcNights()" class="p-input">
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 mb-1">تاريخ الخروج</label>
-                                <input type="date" id="check_out_date" name="service_details[check_out_date]" value="{{ old('service_details.check_out_date') }}" onchange="calcNights()" class="p-input">
+                                <input type="date" id="check_out_date" name="service_details[check_out_date]" value="{{ old('service_details.check_out_date') }}" data-placeholder="اختر تاريخ الخروج" onchange="calcNights()" class="p-input">
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 mb-1">عدد الليالي</label>
@@ -202,7 +202,7 @@
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 mb-1">تاريخ الخدمة</label>
-                                <input type="date" name="service_details[execution_date]" value="{{ old('service_details.execution_date') }}" class="p-input">
+                                <input type="date" name="service_details[execution_date]" value="{{ old('service_details.execution_date') }}" data-placeholder="اختر تاريخ الخدمة" class="p-input">
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 mb-1">الموقع / المنطقة</label>

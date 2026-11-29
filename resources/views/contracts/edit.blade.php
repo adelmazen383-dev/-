@@ -39,15 +39,15 @@
 
                 <!-- Start Date -->
                 <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-2">تاريخ البداية</label>
-                    <input type="datetime-local" name="start_date" value="{{ old('start_date', $contract->start_date ? $contract->start_date->format('Y-m-d\TH:i') : '') }}" class="form-input w-full" required>
+                    <label for="start_date" class="block text-sm font-medium text-slate-700 mb-2">تاريخ ووقت البداية</label>
+                    <input type="datetime-local" id="start_date" name="start_date" value="{{ old('start_date', $contract->start_date ? $contract->start_date->format('Y-m-d\TH:i') : '') }}" data-placeholder="اختر تاريخ ووقت بداية العقد" class="form-input w-full" required>
                     @error('start_date') <p class="text-rose-400 text-xs mt-1">{{ $message }}</p> @enderror
                 </div>
 
                 <!-- End Date -->
                 <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-2">تاريخ النهاية</label>
-                    <input type="datetime-local" name="end_date" value="{{ old('end_date', $contract->end_date ? $contract->end_date->format('Y-m-d\TH:i') : '') }}" class="form-input w-full" required>
+                    <label for="end_date" class="block text-sm font-medium text-slate-700 mb-2">تاريخ ووقت النهاية</label>
+                    <input type="datetime-local" id="end_date" name="end_date" value="{{ old('end_date', $contract->end_date ? $contract->end_date->format('Y-m-d\TH:i') : '') }}" data-placeholder="اختر تاريخ ووقت نهاية العقد" class="form-input w-full" required>
                     @error('end_date') <p class="text-rose-400 text-xs mt-1">{{ $message }}</p> @enderror
                 </div>
 

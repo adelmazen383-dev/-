@@ -59,6 +59,7 @@
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-2">تاريخ الدخول</label>
                 <input type="date" name="check_in_date" id="check_in_date" value="{{ old('check_in_date', date('Y-m-d')) }}"
+                       data-placeholder="اختر تاريخ الدخول"
                        class="form-input @error('check_in_date') border-rose-500 @enderror">
                 <span class="text-[11px] text-slate-500">وقت الدخول المعتاد: 4:00 مساءً</span>
                 @error('check_in_date') <p class="text-rose-500 text-xs mt-1">{{ $message }}</p> @enderror
@@ -68,6 +69,7 @@
             <div>
                 <label class="block text-xs font-bold text-slate-700 mb-2">تاريخ الخروج</label>
                 <input type="date" name="check_out_date" id="check_out_date" value="{{ old('check_out_date', date('Y-m-d', strtotime('+1 day'))) }}"
+                       data-placeholder="اختر تاريخ الخروج"
                        class="form-input @error('check_out_date') border-rose-500 @enderror">
                 <span class="text-[11px] text-slate-500">وقت الخروج المعتاد: 1:00 ظهراً</span>
                 @error('check_out_date') <p class="text-rose-500 text-xs mt-1">{{ $message }}</p> @enderror
