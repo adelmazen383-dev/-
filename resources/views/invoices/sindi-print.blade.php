@@ -1301,7 +1301,7 @@
         <div class="footer-grid">
             <!-- Left: QR Code -->
             <div class="qr-box">
-                <a href="{{ $payLink ?: route('invoices.print', $invoice) }}" target="_blank" style="text-decoration:none; color:inherit; display:block;" title="{{ $payLink ? 'انقر للدفع مباشرة أو امسح الرمز بالجوال' : 'امسح الرمز للتحقق من الحجز' }}">
+                <a href="{{ $payLink ?: route('invoices.public', $invoice->booking_card_token) }}" target="_blank" style="text-decoration:none; color:inherit; display:block;" title="{{ $payLink ? 'انقر للدفع مباشرة أو امسح الرمز بالجوال' : 'امسح الرمز للتحقق من الحجز' }}">
                     <div id="qrcode"></div>
                     <div class="qr-subtext">
                         @if($invoice->isPending() && $payLink)

@@ -44,7 +44,6 @@ Route::middleware('throttle:30,1')->group(function () {
     // ─── Strict rate limit on payment action (20 attempts per 5 min) ───
     Route::match(['get', 'post'], '/card/{token}/pay', [\App\Http\Controllers\InvoiceController::class, 'selectPaymentMethod'])->middleware('throttle:20,5')->name('booking-card.pay');
     Route::post('/card/{token}/confirm-bnpl', [\App\Http\Controllers\InvoiceController::class, 'confirmBnplPayment'])->middleware('throttle:10,5')->name('booking-card.confirm-bnpl');
-    Route::get('/invoices/{invoice}/print', [\App\Http\Controllers\InvoiceController::class, 'invoicePrint'])->name('invoices.print');
     Route::get('/invoice/{token}', [\App\Http\Controllers\InvoiceController::class, 'publicInvoice'])->name('invoices.public');
 });
 
@@ -56,13 +55,14 @@ Route::middleware('throttle:10,1')->group(function () {
 
 // ─── Authenticated Admin Routes ────────────────────────────
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(['auth:web', 'verified'])->group(function () {
 
     // Dashboard
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     // Invoices
     Route::resource('invoices', \App\Http\Controllers\InvoiceController::class)->except(['edit', 'update', 'destroy']);
+    Route::get('/invoices/{invoice}/print', [\App\Http\Controllers\InvoiceController::class, 'invoicePrint'])->name('invoices.print');
     Route::get('/invoices/{invoice}/card', [\App\Http\Controllers\InvoiceController::class, 'bookingCard'])->name('invoices.booking-card');
     Route::post('/invoices/{invoice}/check-status', [\App\Http\Controllers\InvoiceController::class, 'checkStatus'])->name('invoices.check-status');
     Route::post('/invoices/{invoice}/retry-telr', [\App\Http\Controllers\InvoiceController::class, 'retryTelr'])->name('invoices.retry-telr');

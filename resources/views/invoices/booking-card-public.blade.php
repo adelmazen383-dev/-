@@ -634,7 +634,7 @@
                 <span class="status-pill pending">⏳ {{ number_format($invoice->amount, 0) }} ريال</span>
             @endif
 
-            <a href="{{ route('invoices.print', $invoice) }}" target="_blank" class="btn-client" style="background:rgba(255,255,255,0.15); color:#ffffff; border:1px solid rgba(255,255,255,0.25); text-decoration:none; display:inline-flex; align-items:center; gap:4px;">
+            <a href="{{ route('invoices.public', $invoice->booking_card_token) }}" target="_blank" class="btn-client" style="background:rgba(255,255,255,0.15); color:#ffffff; border:1px solid rgba(255,255,255,0.25); text-decoration:none; display:inline-flex; align-items:center; gap:4px;">
                 <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                 عرض الفاتورة
             </a>
@@ -925,7 +925,7 @@
         <p style="font-size:12px; color:#6b7280; margin-bottom:18px;">شكراً لثقتك! سيتواصل معك فريق توثيق العقود قريباً لإتمام إجراءات العقد.</p>
 
         <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
-            <a href="{{ route('invoices.print', $invoice) }}" target="_blank"
+            <a href="{{ route('invoices.public', $invoice->booking_card_token) }}" target="_blank"
                style="display:inline-flex; align-items:center; gap:6px; background:#059669; color:#fff; padding:10px 20px; border-radius:10px; font-size:13px; font-weight:700; text-decoration:none;">
                 📄 عرض الفاتورة
             </a>

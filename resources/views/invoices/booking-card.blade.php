@@ -655,7 +655,7 @@
                 elseif (str_starts_with($cleanPhone, '01')) $cleanPhone = '20' . substr($cleanPhone, 1);
                 elseif (str_starts_with($cleanPhone, '5')) $cleanPhone = '966' . $cleanPhone;
 
-                $invoiceLink = route('invoices.print', $invoice);
+                $invoiceLink = route('invoices.public', $invoice->booking_card_token);
                 $payLink  = route('booking-card.show', $invoice->booking_card_token);
 
                 $brandTitle = $invoice->isSindi() ? 'Sindi Residence - برج داماك الجوهرة 🏢' : 'منصة توثيق العقود 📑';

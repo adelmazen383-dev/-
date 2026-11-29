@@ -78,7 +78,7 @@ Route::prefix('p-sub-pay')->name('provider-sub-pay.')->middleware('throttle:30,1
 Route::prefix('provider')->name('provider.')->group(function () {
     Route::middleware('provider.guest')->group(function () {
         Route::get('/login', [ProviderAuthController::class, 'showLogin'])->name('login');
-        Route::post('/login', [ProviderAuthController::class, 'login'])->middleware('throttle:10,1')->name('login.submit');
+        Route::post('/login', [ProviderAuthController::class, 'login'])->middleware('throttle:5,1')->name('login.submit');
 
         Route::get('/register', [ProviderAuthController::class, 'showRegister'])->name('register');
         Route::post('/register', [ProviderAuthController::class, 'register'])->middleware('throttle:10,5')->name('register.submit');

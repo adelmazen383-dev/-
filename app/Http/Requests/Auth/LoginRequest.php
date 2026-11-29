@@ -129,10 +129,10 @@ class LoginRequest extends FormRequest
 
         $seconds = RateLimiter::availableIn($this->throttleKey());
 
-        // Log suspicious brute-force attempt
-        \Illuminate\Support\Facades\Log::warning('BRUTE FORCE ATTEMPT DETECTED', [
+        // Log suspicious brute-force attempt to dedicated security channel
+        \Illuminate\Support\Facades\Log::channel('security')->warning('BRUTE_FORCE_LOGIN_LOCKOUT', [
             'ip'      => $this->ip(),
-            'email'   => $this->string('email'),
+            'email'   => (string) $this->string('email'),
             'seconds' => $seconds,
         ]);
 

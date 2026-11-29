@@ -101,7 +101,7 @@ class ServiceProviderPortalTest extends TestCase
             'password_confirmation' => 'Secret123!',
             'national_id_front'     => UploadedFile::fake()->image('id_front.jpg'),
             'national_id_back'      => UploadedFile::fake()->image('id_back.jpg'),
-            'tourism_license'       => UploadedFile::fake()->create('tourism.pdf', 100, 'application/pdf'),
+            'tourism_license'       => UploadedFile::fake()->createWithContent('tourism.pdf', "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF"),
         ])->assertRedirect(route('provider.dashboard'));
 
         $provider = ServiceProvider::where('email', 'suites@example.com')->firstOrFail();
@@ -164,8 +164,8 @@ class ServiceProviderPortalTest extends TestCase
             'password'              => 'Secret123!',
             'password_confirmation' => 'Secret123!',
             'national_id_front'     => UploadedFile::fake()->image('id.jpg'),
-            'commercial_doc'        => UploadedFile::fake()->create('freelance.pdf', 80, 'application/pdf'),
-            'photography_license'   => UploadedFile::fake()->create('photo_lic.pdf', 80, 'application/pdf'),
+            'commercial_doc'        => UploadedFile::fake()->createWithContent('freelance.pdf', "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF"),
+            'photography_license'   => UploadedFile::fake()->createWithContent('photo_lic.pdf', "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF"),
         ])->assertRedirect(route('provider.dashboard'));
 
         $photo = ServiceProvider::where('email', 'photo@example.com')->firstOrFail();
