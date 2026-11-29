@@ -143,6 +143,8 @@
         $isSubscribed = $authProvider && $authProvider->hasActiveSubscription();
         $isApproved   = $authProvider && $authProvider->isAccountApproved();
         $canOperate   = $authProvider && $authProvider->canOperate();
+        $upcoming48hAppointments = $authProvider ? $authProvider->upcomingRemindersWithin48Hours() : collect();
+        $upcoming48hCount = $upcoming48hAppointments->count();
     @endphp
 
     <div id="p-overlay" class="p-overlay" onclick="toggleProviderSidebar()"></div>
@@ -189,6 +191,14 @@
                     العقود الإلكترونية
                 </a>
             @endif
+
+            <a href="{{ route('provider.appointments.index') }}" class="p-nav-link {{ request()->routeIs('provider.appointments.*') ? 'active' : '' }}">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span class="flex-1">مواعيدي</span>
+                @if($upcoming48hCount > 0)
+                    <span class="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black leading-none">{{ $upcoming48hCount }}</span>
+                @endif
+            </a>
 
             <a href="{{ route('provider.subscription') }}" class="p-nav-link {{ request()->routeIs('provider.subscription') ? 'active' : '' }}">
                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
@@ -246,7 +256,24 @@
                         {{ $authProvider?->subscriptionStatusLabel() }}
                     </a>
                 @endif
-                <a href="{{ route('provider.wallet') }}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs font-extrabold">
+                @if($upcoming48hCount > 0)
+                    <button type="button"
+                            onclick="openAppointmentsReminderModal()"
+                            class="relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-extrabold transition"
+                            title="لديك {{ $upcoming48hCount }} موعد قريب خلال 48 ساعة">
+                        <svg class="w-4 h-4 shrink-0 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+                        <span class="hidden sm:inline">مواعيدي</span>
+                        <span class="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-black leading-none">{{ $upcoming48hCount }}</span>
+                    </button>
+                @else
+                    <a href="{{ route('provider.appointments.index') }}"
+                       class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 hover:bg-emerald-50 border border-slate-200 text-slate-700 hover:text-emerald-800 text-xs font-bold transition"
+                       title="مواعيدي">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        <span class="hidden sm:inline">مواعيدي</span>
+                    </a>
+                @endif
+                <a href="{{ route('provider.wallet') }}" class="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs font-extrabold">
                     {{ number_format((float) ($authProvider?->wallet_balance ?? 0), 2) }} ر.س
                 </a>
                 <form method="POST" action="{{ route('provider.logout') }}" class="inline-flex">
@@ -276,6 +303,53 @@
             @if(session('warning'))
                 <div class="mb-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 text-sm font-bold">
                     {{ session('warning') }}
+                </div>
+            @endif
+
+            @if($upcoming48hCount > 0)
+                <div id="appointments-48h-banner" class="mb-4 rounded-xl bg-amber-50 border border-amber-300 border-r-4 border-r-amber-500 p-3.5 shadow-xs">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-amber-200/80">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="w-7 h-7 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+                            </span>
+                            <div class="min-w-0">
+                                <div class="text-xs sm:text-sm font-black text-amber-950">
+                                    تذكير: لديك {{ $upcoming48hCount === 1 ? 'موعد قريب' : $upcoming48hCount . ' مواعيد قريبة' }} خلال الـ 48 ساعة القادمة
+                                </div>
+                            </div>
+                        </div>
+                        <a href="{{ route('provider.appointments.index') }}" class="text-xs font-extrabold text-amber-900 hover:text-amber-950 underline shrink-0">
+                            إدارة مواعيدي
+                        </a>
+                    </div>
+
+                    <div class="space-y-2">
+                        @foreach($upcoming48hAppointments as $rem)
+                            <div class="rounded-lg bg-white/90 border {{ $rem->isUrgent() ? 'border-rose-300' : 'border-amber-200' }} px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        <span class="text-xs sm:text-sm font-black text-slate-900">{{ $rem->title }}</span>
+                                        <span class="px-2 py-0.5 rounded-full text-[10.5px] font-black {{ $rem->isUrgent() ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-900' }}">
+                                            {{ $rem->remainingLabel() }}
+                                        </span>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11.5px] text-slate-600 mt-0.5">
+                                        <strong class="text-emerald-900">{{ $rem->formattedDateTime() }}</strong>
+                                        @if($rem->customer_name) <span>العميل: {{ $rem->customer_name }}</span> @endif
+                                        @if($rem->customer_phone) <a href="tel:{{ $rem->customer_phone }}" class="text-emerald-700 font-bold hover:underline" dir="ltr">{{ $rem->customer_phone }}</a> @endif
+                                        @if($rem->location) <span>{{ $rem->location }}</span> @endif
+                                    </div>
+                                </div>
+                                <form method="POST" action="{{ route('provider.appointments.complete', $rem) }}" class="shrink-0">
+                                    @csrf
+                                    <button type="submit" class="w-full sm:w-auto px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold transition">
+                                        تم الموعد
+                                    </button>
+                                </form>
+                            </div>
+                        @endforeach
+                    </div>
                 </div>
             @endif
 
@@ -313,12 +387,103 @@
         </a>
     </nav>
 
+    @if($upcoming48hCount > 0)
+        <!-- Automatic In-App Reminder Popup Modal (Shows on every fresh website visit within 48h of an appointment) -->
+        <div id="appointments-reminder-modal"
+             class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+             role="dialog" aria-modal="true" aria-labelledby="appt-modal-title">
+            <div class="bg-white rounded-2xl border border-amber-200 shadow-2xl max-w-lg w-full overflow-hidden">
+                <div class="bg-[#064e3b] text-white px-5 py-4 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="w-9 h-9 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center shrink-0">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+                        </span>
+                        <div class="min-w-0">
+                            <h3 id="appt-modal-title" class="text-sm sm:text-base font-black">تذكير بمواعيدك خلال 48 ساعة</h3>
+                            <p class="text-[11px] text-emerald-200">لا تنسَ المواعيد القريبة المسجّلة في جدولك</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="closeAppointmentsReminderModal()" aria-label="إغلاق"
+                            class="text-emerald-200 hover:text-white text-xl leading-none px-2 py-1">
+                        &times;
+                    </button>
+                </div>
+
+                <div class="p-4 sm:p-5 space-y-2.5 max-h-[60vh] overflow-y-auto">
+                    @foreach($upcoming48hAppointments as $rem)
+                        <div class="rounded-xl border {{ $rem->isUrgent() ? 'border-rose-300 bg-rose-50/50' : 'border-amber-200 bg-amber-50/40' }} p-3.5 space-y-1">
+                            <div class="flex items-center justify-between gap-2 flex-wrap">
+                                <span class="text-sm font-black text-slate-900">{{ $rem->title }}</span>
+                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-black {{ $rem->isUrgent() ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-900' }}">
+                                    {{ $rem->remainingLabel() }}
+                                </span>
+                            </div>
+                            <div class="text-xs font-extrabold text-emerald-900">{{ $rem->formattedDateTime() }}</div>
+                            @if($rem->customer_name || $rem->customer_phone || $rem->location)
+                                <div class="text-xs text-slate-600 flex flex-wrap gap-x-3 gap-y-0.5 pt-0.5">
+                                    @if($rem->customer_name) <span>العميل: <strong>{{ $rem->customer_name }}</strong></span> @endif
+                                    @if($rem->customer_phone) <a href="tel:{{ $rem->customer_phone }}" class="text-emerald-700 font-bold" dir="ltr">{{ $rem->customer_phone }}</a> @endif
+                                    @if($rem->location) <span>الموقع: {{ $rem->location }}</span> @endif
+                                </div>
+                            @endif
+                            @if($rem->notes)
+                                <p class="text-[11.5px] text-slate-600 pt-1">{{ $rem->notes }}</p>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+
+                <div class="px-4 sm:px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                    <a href="{{ route('provider.appointments.index') }}"
+                       class="px-4 py-2 rounded-xl bg-[#064e3b] hover:bg-emerald-900 text-white text-xs font-extrabold transition">
+                        فتح صفحة مواعيدي
+                    </a>
+                    <button type="button" onclick="closeAppointmentsReminderModal()"
+                            class="px-4 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-extrabold transition">
+                        فهمت، إغلاق التنبيه
+                    </button>
+                </div>
+            </div>
+        </div>
+    @endif
+
     <script>
         function toggleProviderSidebar() {
             document.getElementById('p-sidebar').classList.toggle('open');
             document.getElementById('p-overlay').classList.toggle('open');
         }
     </script>
+    @if($upcoming48hCount > 0)
+        <script>
+            function openAppointmentsReminderModal() {
+                const modal = document.getElementById('appointments-reminder-modal');
+                if (modal) modal.classList.remove('hidden');
+            }
+
+            function closeAppointmentsReminderModal() {
+                const modal = document.getElementById('appointments-reminder-modal');
+                if (modal) modal.classList.add('hidden');
+                try {
+                    const key = modal?.dataset?.sessionKey;
+                    if (key) sessionStorage.setItem(key, '1');
+                } catch (e) {}
+            }
+
+            document.addEventListener('DOMContentLoaded', function () {
+                const modal = document.getElementById('appointments-reminder-modal');
+                if (!modal) return;
+                const sessionKey = 'thiqa_appt_rem_{{ $upcoming48hAppointments->pluck("id")->implode("_") }}';
+                modal.dataset.sessionKey = sessionKey;
+                try {
+                    if (!sessionStorage.getItem(sessionKey)) {
+                        modal.classList.remove('hidden');
+                    }
+                } catch (e) {
+                    modal.classList.remove('hidden');
+                }
+            });
+        </script>
+    @endif
     @stack('scripts')
 </body>
 </html>

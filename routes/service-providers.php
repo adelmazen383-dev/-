@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\ServiceProviderAdminController;
+use App\Http\Controllers\Provider\AppointmentController as ProviderAppointmentController;
 use App\Http\Controllers\Provider\AuthController as ProviderAuthController;
 use App\Http\Controllers\Provider\ContractController as ProviderContractController;
 use App\Http\Controllers\Provider\ContractSignatureController as ProviderContractSignatureController;
@@ -107,6 +108,17 @@ Route::prefix('provider')->name('provider.')->group(function () {
         Route::put('/profile', [ProviderDashboardController::class, 'updateProfile'])->name('profile.update');
         Route::put('/profile/password', [ProviderDashboardController::class, 'updatePassword'])->name('profile.password');
         Route::get('/profile/documents/{docKey}', [ProviderDashboardController::class, 'downloadDocument'])->name('profile.document');
+
+        // Provider Appointments ("مواعيدي") + 48h Automatic Reminders
+        Route::prefix('appointments')->name('appointments.')->group(function () {
+            Route::get('/', [ProviderAppointmentController::class, 'index'])->name('index');
+            Route::post('/', [ProviderAppointmentController::class, 'store'])->name('store');
+            Route::get('/{appointment}/edit', [ProviderAppointmentController::class, 'edit'])->name('edit');
+            Route::put('/{appointment}', [ProviderAppointmentController::class, 'update'])->name('update');
+            Route::post('/{appointment}/complete', [ProviderAppointmentController::class, 'markCompleted'])->name('complete');
+            Route::post('/{appointment}/cancel', [ProviderAppointmentController::class, 'cancel'])->name('cancel');
+            Route::delete('/{appointment}', [ProviderAppointmentController::class, 'destroy'])->name('destroy');
+        });
 
         // Provider Invoices (creating requires an active monthly subscription!)
         Route::get('/invoices', [ProviderInvoiceController::class, 'index'])->name('invoices.index');

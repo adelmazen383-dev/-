@@ -103,6 +103,29 @@ class ServiceProvider extends Authenticatable
         return $this->hasMany(ProviderContract::class, 'service_provider_id');
     }
 
+    public function appointments(): HasMany
+    {
+        return $this->hasMany(ProviderAppointment::class, 'service_provider_id');
+    }
+
+    /**
+     * Upcoming appointments occurring within the next 48 hours (ordered soonest first).
+     */
+    public function upcomingRemindersWithin48Hours()
+    {
+        if (! \Illuminate\Support\Facades\Schema::hasTable('provider_appointments')) {
+            return collect();
+        }
+
+        $now = now();
+
+        return $this->appointments()
+            ->where('status', ProviderAppointment::STATUS_UPCOMING)
+            ->whereBetween('appointment_at', [$now, $now->copy()->addHours(48)])
+            ->orderBy('appointment_at')
+            ->get();
+    }
+
     public function approvedByAdmin()
     {
         return $this->belongsTo(User::class, 'approved_by');

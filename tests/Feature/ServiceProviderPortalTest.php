@@ -1319,4 +1319,79 @@ class ServiceProviderPortalTest extends TestCase
             ->get(route('provider.invoices.create'))
             ->assertRedirect(route('provider.dashboard'));
     }
+
+    public function test_provider_appointments_crud_48h_reminder_banner_and_isolation(): void
+    {
+        $provider = $this->createProvider(['email' => 'appt-owner@example.com']);
+        $other    = $this->createProvider(['email' => 'appt-other@example.com', 'phone' => '0559998811']);
+
+        // 1. Add appointment 20 hours from now (inside 48h window)
+        $soonAt = now()->addHours(20)->format('Y-m-d\TH:i');
+        $this->actingAs($provider, 'provider')
+            ->post(route('provider.appointments.store'), [
+                'title'          => 'تسليم شاليه 150',
+                'appointment_at' => $soonAt,
+                'customer_name'  => 'فهد السبيعي',
+                'customer_phone' => '0551234567',
+                'location'       => 'جدة - حي الشاطئ',
+                'notes'          => 'تجهيز المفاتيح قبل الوصول',
+            ])->assertRedirect(route('provider.appointments.index'));
+
+        // 2. Add appointment 5 days from now (OUTSIDE 48h window)
+        $farAt = now()->addDays(5)->format('Y-m-d\TH:i');
+        $this->actingAs($provider, 'provider')
+            ->post(route('provider.appointments.store'), [
+                'title'          => 'حجز الأسبوع القادم',
+                'appointment_at' => $farAt,
+            ])->assertRedirect(route('provider.appointments.index'));
+
+        $soonAppt = $provider->appointments()->where('title', 'تسليم شاليه 150')->firstOrFail();
+        $farAppt  = $provider->appointments()->where('title', 'حجز الأسبوع القادم')->firstOrFail();
+
+        $this->assertTrue($soonAppt->isWithin48Hours());
+        $this->assertFalse($farAppt->isWithin48Hours());
+
+        // 3. Opening ANY portal page (dashboard, wallet) shows the persistent 48h reminder banner & modal ONLY for the 20h appointment
+        foreach ([route('provider.dashboard'), route('provider.wallet')] as $url) {
+            $resp = $this->actingAs($provider, 'provider')->get($url);
+            $resp->assertOk();
+            $resp->assertSee('appointments-48h-banner');
+            $resp->assertSee('appointments-reminder-modal');
+            $resp->assertSee('تسليم شاليه 150');
+            $resp->assertDontSee('حجز الأسبوع القادم');
+        }
+
+        // 4. Another provider CANNOT edit, complete, cancel, or delete someone else's appointment (403 IDOR protection)
+        $this->actingAs($other, 'provider')->get(route('provider.appointments.edit', $soonAppt))->assertStatus(403);
+        $this->actingAs($other, 'provider')->post(route('provider.appointments.complete', $soonAppt))->assertStatus(403);
+        $this->actingAs($other, 'provider')->delete(route('provider.appointments.destroy', $soonAppt))->assertStatus(403);
+
+        // 5. Owner edits the far appointment and marks the soon appointment as completed -> 48h banner disappears!
+        $this->actingAs($provider, 'provider')
+            ->put(route('provider.appointments.update', $farAppt), [
+                'title'          => 'حجز الأسبوع القادم (محدث)',
+                'appointment_at' => $farAt,
+                'status'         => 'upcoming',
+            ])->assertRedirect(route('provider.appointments.index'));
+
+        $this->assertSame('حجز الأسبوع القادم (محدث)', $farAppt->fresh()->title);
+
+        $this->actingAs($provider, 'provider')
+            ->post(route('provider.appointments.complete', $soonAppt))
+            ->assertRedirect();
+
+        $this->assertSame('completed', $soonAppt->fresh()->status);
+
+        $dashAfterComplete = $this->actingAs($provider, 'provider')->get(route('provider.dashboard'));
+        $dashAfterComplete->assertOk();
+        $dashAfterComplete->assertDontSee('appointments-48h-banner');
+        $dashAfterComplete->assertDontSee('appointments-reminder-modal');
+
+        // 6. Owner can delete appointment cleanly
+        $this->actingAs($provider, 'provider')
+            ->delete(route('provider.appointments.destroy', $farAppt))
+            ->assertRedirect(route('provider.appointments.index'));
+
+        $this->assertDatabaseMissing('provider_appointments', ['id' => $farAppt->id]);
+    }
 }

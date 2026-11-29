@@ -20,6 +20,10 @@
                     <h2 class="text-sm sm:text-base font-black mt-1 truncate">مرحباً {{ $provider->business_name }} — خدمة إصدار الفواتير مفعّلة</h2>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <a href="{{ route('provider.appointments.index') }}"
+                       class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-white font-extrabold text-xs sm:text-sm transition">
+                        مواعيدي
+                    </a>
                     @if($provider->isServicedSuites())
                         <a href="{{ route('provider.contracts.index') }}"
                            class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-white font-extrabold text-xs sm:text-sm transition">
