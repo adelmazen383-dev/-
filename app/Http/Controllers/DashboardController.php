@@ -14,7 +14,7 @@ class DashboardController extends Controller
             return redirect()->route('contracts.index')->with('error', 'ليس لديك صلاحية للوصول إلى لوحة التحكم.');
         }
 
-        // Cache dashboard stats for 5 minutes
+        // Cache dashboard stats in Redis for 5 minutes (invalidated automatically on Contract save/delete)
         $stats = Cache::remember('dashboard_stats', 300, function () {
             $contractStats = Contract::query()->selectRaw("
                 COUNT(*) as total,
@@ -28,29 +28,30 @@ class DashboardController extends Controller
             ")->first();
 
             return [
-                'totalContracts'   => $contractStats->total,
-                'signedContracts'  => $contractStats->signed,
-                'pendingContracts' => $contractStats->pending,
-                'rejectedContracts'=> $contractStats->rejected,
-                'cancelledContracts'=> $contractStats->cancelled,
-                'totalRentSigned'  => $contractStats->total_rent_signed ?? 0,
-                'totalRentAll'     => $contractStats->total_rent_all ?? 0,
-                'totalSiteProfit'  => $contractStats->total_site_profit ?? 0,
-                'totalCustomers'   => Customer::count(),
+                'totalContracts'    => (int) ($contractStats->total ?? 0),
+                'signedContracts'   => (int) ($contractStats->signed ?? 0),
+                'pendingContracts'  => (int) ($contractStats->pending ?? 0),
+                'rejectedContracts' => (int) ($contractStats->rejected ?? 0),
+                'cancelledContracts'=> (int) ($contractStats->cancelled ?? 0),
+                'totalRentSigned'   => (float) ($contractStats->total_rent_signed ?? 0),
+                'totalRentAll'      => (float) ($contractStats->total_rent_all ?? 0),
+                'totalSiteProfit'   => (float) ($contractStats->total_site_profit ?? 0),
+                'totalCustomers'    => Customer::count(),
             ];
         });
 
-        // Expiring contracts (within 30 days) - always fresh
+        // Expiring contracts (within 30 days) — indexed on (status, end_date), bounded & eager-loaded
         $expiringContracts = Contract::where('status', 'signed')
             ->whereBetween('end_date', [now(), now()->addDays(30)])
-            ->with('customer')
+            ->with('customer:id,name,phone')
             ->orderBy('end_date')
+            ->take(20)
             ->get();
 
-        // Recent contracts - always fresh
-        $recentContracts = Contract::with('customer')->latest()->take(5)->get();
+        // Recent contracts — eager-loaded & bounded
+        $recentContracts = Contract::with('customer:id,name,phone')->latest()->take(5)->get();
 
-        // Monthly chart data (last 6 months)
+        // Monthly chart data (last 6 months) — single-pass SQL aggregate (ZERO N+1 / ZERO loop queries) + Redis cached
         $monthlyData = $this->getMonthlyChartData();
 
         return view('dashboard', array_merge($stats, [
@@ -62,28 +63,46 @@ class DashboardController extends Controller
 
     private function getMonthlyChartData(): array
     {
-        $months = [];
-        $signed = [];
-        $created = [];
+        return Cache::remember('dashboard_monthly_chart', 300, function () {
+            $labels        = [];
+            $selectParts   = [];
+            $bindings      = [];
 
-        for ($i = 5; $i >= 0; $i--) {
-            $date = now()->subMonths($i);
-            $months[] = $date->translatedFormat('M Y');
+            for ($idx = 0, $i = 5; $i >= 0; $i--, $idx++) {
+                $monthStart = now()->startOfMonth()->subMonths($i);
+                $monthEnd   = $monthStart->copy()->addMonth();
+                $labels[]   = $monthStart->translatedFormat('M Y');
 
-            $signed[] = Contract::where('status', 'signed')
-                ->whereYear('signed_at', $date->year)
-                ->whereMonth('signed_at', $date->month)
-                ->count();
+                $selectParts[] = "SUM(CASE WHEN status = 'signed' AND signed_at >= ? AND signed_at < ? THEN 1 ELSE 0 END) as s_{$idx}";
+                $bindings[]    = $monthStart->toDateTimeString();
+                $bindings[]    = $monthEnd->toDateTimeString();
 
-            $created[] = Contract::whereYear('created_at', $date->year)
-                ->whereMonth('created_at', $date->month)
-                ->count();
-        }
+                $selectParts[] = "SUM(CASE WHEN created_at >= ? AND created_at < ? THEN 1 ELSE 0 END) as c_{$idx}";
+                $bindings[]    = $monthStart->toDateTimeString();
+                $bindings[]    = $monthEnd->toDateTimeString();
+            }
 
-        return [
-            'labels'  => $months,
-            'signed'  => $signed,
-            'created' => $created,
-        ];
+            $windowStart = now()->startOfMonth()->subMonths(5)->toDateTimeString();
+            $row = Contract::query()
+                ->where(function ($q) use ($windowStart) {
+                    $q->where('created_at', '>=', $windowStart)
+                        ->orWhere('signed_at', '>=', $windowStart);
+                })
+                ->selectRaw(implode(', ', $selectParts), $bindings)
+                ->first();
+
+            $signed  = [];
+            $created = [];
+            for ($idx = 0; $idx < 6; $idx++) {
+                $signed[]  = (int) ($row?->{"s_{$idx}"} ?? 0);
+                $created[] = (int) ($row?->{"c_{$idx}"} ?? 0);
+            }
+
+            return [
+                'labels'  => $labels,
+                'signed'  => $signed,
+                'created' => $created,
+            ];
+        });
     }
 }

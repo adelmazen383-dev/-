@@ -13,8 +13,8 @@
     <link rel="canonical" href="{{ url('/') }}">
     <link rel="alternate" hreflang="ar-SA" href="{{ url('/') }}">
     <link rel="alternate" hreflang="x-default" href="{{ url('/') }}">
-    <link rel="icon" type="image/png" href="{{ asset('images/image.png') }}">
-    <link rel="apple-touch-icon" href="{{ asset('images/image.png') }}">
+    <link rel="icon" type="image/png" href="{{ asset('images/image.webp') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/image.webp') }}">
     <meta property="og:type" content="website">
     <meta property="og:locale" content="ar_SA">
     <meta property="og:site_name" content="منصة ثقة">
@@ -41,7 +41,7 @@
                     'url'           => url('/'),
                     'logo'          => [
                         '@type' => 'ImageObject',
-                        'url'   => asset('images/image.png'),
+                        'url'   => asset('images/image.webp'),
                     ],
                     'image'         => asset('images/og-thiqa.png'),
                     'email'         => 'info@thiqa.me',
@@ -793,7 +793,7 @@
         <nav class="navbar">
             <a href="{{ route('home') }}" class="navbar-brand">
                 <div class="navbar-brand-logo">
-                    <img src="{{ asset('images/image.png') }}" alt="ثقة">
+                    <img src="{{ asset('images/image.webp') }}" alt="ثقة" loading="lazy" decoding="async">
                 </div>
                 <div class="navbar-brand-text">
                     <span class="brand-name">ثقة</span>

@@ -47,9 +47,13 @@ class ContractController extends Controller
 
     public function create(Request $request)
     {
-        $lessors = Customer::where('type', 'lessor')->orderBy('name')->get();
-        $lessees = Customer::where('type', 'lessee')->orderBy('name')->get();
-        $templates = ContractTemplate::where('is_active', true)->get();
+        $lessors   = Customer::where('type', 'lessor')->orderBy('name')->take(500)->get(['id', 'name', 'national_id', 'phone']);
+        $lessees   = Customer::where('type', 'lessee')->orderBy('name')->take(500)->get(['id', 'name', 'national_id', 'phone']);
+        $templates = \Illuminate\Support\Facades\Cache::remember(
+            'active_contract_templates',
+            3600,
+            fn () => ContractTemplate::where('is_active', true)->get()
+        );
 
         $prefill = [];
         $invoice = null;

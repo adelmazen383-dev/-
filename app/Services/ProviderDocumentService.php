@@ -96,9 +96,74 @@ class ProviderDocumentService
         // Derive extension strictly from verified server-side MIME map
         $safeExt  = self::ALLOWED_MIME_TO_EXT[$realMime];
         $safePref = preg_replace('/[^a-zA-Z0-9_-]/', '', $prefix) ?: 'doc';
-        $safeName = $safePref . '_' . now()->format('Ymd_His') . '_' . Str::lower(Str::random(12)) . '.' . $safeExt;
+        $baseName = $safePref . '_' . now()->format('Ymd_His') . '_' . Str::lower(Str::random(12));
 
-        return $file->storeAs($directory, $safeName, 'local');
+        // Automatically resize & re-encode uploaded images to lightweight compressed WebP
+        // (cuts file size ~75% AND strips EXIF metadata / trailing polyglot payloads)
+        if ($realMime !== 'application/pdf') {
+            $webpBytes = self::optimizeImageToWebp($file, $realMime);
+            if ($webpBytes !== null) {
+                $targetPath = trim($directory, '/') . '/' . $baseName . '.webp';
+                Storage::disk('local')->put($targetPath, $webpBytes);
+                return $targetPath;
+            }
+        }
+
+        return $file->storeAs($directory, $baseName . '.' . $safeExt, 'local');
+    }
+
+    /**
+     * Resize (max 1600px) and compress JPG/PNG/WEBP image uploads to WebP (quality 82).
+     * Returns raw WebP bytes on success, or null if GD cannot process the stream.
+     */
+    private static function optimizeImageToWebp(UploadedFile $file, string $mime, int $maxDim = 1600, int $quality = 82): ?string
+    {
+        if (! function_exists('imagewebp')) {
+            return null;
+        }
+
+        $realPath = $file->getRealPath();
+        $rawBytes = ($realPath && is_readable($realPath)) ? @file_get_contents($realPath) : null;
+        if (! is_string($rawBytes) || $rawBytes === '') {
+            try {
+                $rawBytes = $file->getContent();
+            } catch (\Throwable) {
+                return null;
+            }
+        }
+
+        $src = @imagecreatefromstring($rawBytes);
+        if (! $src) {
+            return null;
+        }
+
+        $w = imagesx($src);
+        $h = imagesy($src);
+
+        if ($w > $maxDim || $h > $maxDim) {
+            $ratio = min($maxDim / $w, $maxDim / $h);
+            $nw    = max(1, (int) round($w * $ratio));
+            $nh    = max(1, (int) round($h * $ratio));
+            $dst   = imagecreatetruecolor($nw, $nh);
+            imagealphablending($dst, false);
+            imagesavealpha($dst, true);
+            imagecopyresampled($dst, $src, 0, 0, 0, 0, $nw, $nh, $w, $h);
+            imagedestroy($src);
+            $src = $dst;
+        } else {
+            if (function_exists('imagepalettetotruecolor')) {
+                @imagepalettetotruecolor($src);
+            }
+            imagealphablending($src, true);
+            imagesavealpha($src, true);
+        }
+
+        ob_start();
+        $ok   = @imagewebp($src, null, $quality);
+        $data = ob_get_clean();
+        imagedestroy($src);
+
+        return ($ok && is_string($data) && strlen($data) > 0) ? $data : null;
     }
 
     /**

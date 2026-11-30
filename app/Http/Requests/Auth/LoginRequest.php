@@ -100,6 +100,13 @@ class LoginRequest extends FormRequest
                 ]);
             }
 
+            // Transparently upgrade legacy Bcrypt hash to Argon2id on successful login
+            if (Hash::needsRehash($provider->password)) {
+                $provider->forceFill([
+                    'password' => Hash::driver('argon2id')->make($password),
+                ])->save();
+            }
+
             Auth::guard('provider')->login($provider, $remember);
             $provider->forceFill(['last_login_at' => now()])->save();
 
@@ -107,7 +114,8 @@ class LoginRequest extends FormRequest
             return 'provider';
         }
 
-        RateLimiter::hit($this->throttleKey());
+        // 15-minute decay window (900 seconds) stored in distributed Redis cache
+        RateLimiter::hit($this->throttleKey(), 900);
 
         throw ValidationException::withMessages([
             'email' => 'بيانات تسجيل الدخول غير صحيحة. تأكد من البريد الإلكتروني وكلمة المرور.',

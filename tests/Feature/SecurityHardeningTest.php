@@ -308,11 +308,11 @@ class SecurityHardeningTest extends TestCase
             $this->assertNotEmpty($e->errors());
         }
 
-        // 5. Legitimate PNG image succeeds and is stored on private local disk with safe randomized name
+        // 5. Legitimate PNG image succeeds and is automatically optimized to WebP on private local disk
         $validPng = UploadedFile::fake()->image('my../../evil.png', 200, 200);
         $storedPath = ProviderDocumentService::store($validPng, 'test-docs', 'national_id');
         $this->assertStringStartsWith('test-docs/national_id_', $storedPath);
-        $this->assertStringEndsWith('.png', $storedPath);
+        $this->assertStringEndsWith('.webp', $storedPath);
         $this->assertStringNotContainsString('..', $storedPath);
         Storage::disk('local')->assertExists($storedPath);
 
@@ -355,10 +355,10 @@ class SecurityHardeningTest extends TestCase
         $this->assertArrayHasKey(\PDO::ATTR_EMULATE_PREPARES, $mysqlOptions);
         $this->assertFalse($mysqlOptions[\PDO::ATTR_EMULATE_PREPARES]);
 
-        // 3. Passwords are hashed with Bcrypt and hidden from serialization
+        // 3. Passwords are hashed with Argon2id and hidden from serialization
         $provider = $this->makeProvider(['password' => 'StrongPass!987']);
         $this->assertNotSame('StrongPass!987', $provider->getRawOriginal('password'));
-        $this->assertSame('bcrypt', Hash::info($provider->getRawOriginal('password'))['algoName']);
+        $this->assertSame('argon2id', Hash::info($provider->getRawOriginal('password'))['algoName']);
         $this->assertTrue(Hash::check('StrongPass!987', $provider->getRawOriginal('password')));
         $this->assertArrayNotHasKey('password', $provider->toArray());
 

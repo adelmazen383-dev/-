@@ -13,8 +13,8 @@
     <link rel="canonical" href="{{ url('/providers') }}">
     <link rel="alternate" hreflang="ar-SA" href="{{ url('/providers') }}">
     <link rel="alternate" hreflang="x-default" href="{{ url('/providers') }}">
-    <link rel="icon" type="image/png" href="{{ asset('images/image.png') }}">
-    <link rel="apple-touch-icon" href="{{ asset('images/image.png') }}">
+    <link rel="icon" type="image/png" href="{{ asset('images/image.webp') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/image.webp') }}">
 
     <!-- Open Graph / Social Sharing -->
     <meta property="og:type" content="website">
@@ -73,7 +73,7 @@
                         '@type' => 'Organization',
                         'name'  => 'منصة ثقة',
                         'url'   => url('/'),
-                        'logo'  => asset('images/image.png'),
+                        'logo'  => asset('images/image.webp'),
                     ],
                 ],
                 [
@@ -149,7 +149,7 @@
         <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
             <a href="{{ route('home') }}" class="flex items-center gap-2.5 text-white no-underline">
                 <div class="w-10 h-10 rounded-xl bg-white p-1 flex items-center justify-center shadow">
-                    <img src="{{ asset('images/image.png') }}" alt="شعار منصة ثقة" class="w-full h-full object-contain">
+                    <img src="{{ asset('images/image.webp') }}" alt="شعار منصة ثقة" class="w-full h-full object-contain" loading="lazy" decoding="async">
                 </div>
                 <div>
                     <div class="text-sm sm:text-base font-black text-emerald-300 leading-tight">منصة ثقة</div>
@@ -178,7 +178,7 @@
         <section class="thiqa-emerald-bg text-white py-14 sm:py-20 px-4">
             <div class="max-w-4xl mx-auto text-center">
                 <div class="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-white p-2.5 shadow-xl border border-emerald-400/30 mb-4">
-                    <img src="{{ asset('images/image.png') }}" alt="منصة ثقة لتوثيق العقود وبوابة مقدمي الخدمات" class="w-full h-full object-contain">
+                    <img src="{{ asset('images/image.webp') }}" alt="منصة ثقة لتوثيق العقود وبوابة مقدمي الخدمات" class="w-full h-full object-contain" loading="lazy" decoding="async">
                 </div>
                 <div>
                     <span class="inline-block px-3.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-200 text-xs font-extrabold mb-4">

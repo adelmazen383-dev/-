@@ -36,23 +36,56 @@ class ServiceProviderAdminController extends Controller
      */
     public function dashboard()
     {
-        $totalProviders = ServiceProvider::count();
-        $activeSubscribers = ServiceProvider::where('is_active', true)
-            ->where('subscription_status', 'active')
-            ->where('subscription_ends_at', '>', now())
-            ->count();
-        $pendingSubscribers = ServiceProvider::where(function ($q) {
-            $q->where('subscription_status', '!=', 'active')
-                ->orWhereNull('subscription_ends_at')
-                ->orWhere('subscription_ends_at', '<=', now());
-        })->count();
+        // Single-pass SQL aggregates cached in Redis (invalidated automatically on write via AppServiceProvider)
+        $metrics = \Illuminate\Support\Facades\Cache::remember('admin.providers.dashboard_metrics', 120, function () {
+            $now = now()->toDateTimeString();
 
-        $totalWalletOwed = (float) ServiceProvider::sum('wallet_balance');
-        $totalSettled = (float) ServiceProvider::sum('total_settled');
-        $totalInvoices = ProviderInvoice::count();
-        $paidInvoices = ProviderInvoice::where('status', 'paid')->count();
-        $pendingInvoices = ProviderInvoice::where('status', 'pending')->count();
-        $paidVolume = (float) ProviderInvoice::where('status', 'paid')->sum('amount');
+            $spAgg = ServiceProvider::query()->selectRaw("
+                COUNT(*) as total_providers,
+                SUM(CASE WHEN is_active = 1 AND subscription_status = 'active' AND subscription_ends_at > ? THEN 1 ELSE 0 END) as active_subscribers,
+                COALESCE(SUM(wallet_balance), 0) as total_wallet_owed,
+                COALESCE(SUM(total_settled), 0) as total_settled
+            ", [$now])->first();
+
+            $invAgg = ProviderInvoice::query()->selectRaw("
+                COUNT(*) as total_invoices,
+                SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) as paid_invoices,
+                SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending_invoices,
+                COALESCE(SUM(CASE WHEN status = 'paid' THEN amount ELSE 0 END), 0) as paid_volume
+            ")->first();
+
+            $typeCounts = ServiceProvider::query()
+                ->selectRaw('service_type, COUNT(*) as cnt')
+                ->groupBy('service_type')
+                ->pluck('cnt', 'service_type')
+                ->all();
+
+            $totalProviders    = (int) ($spAgg->total_providers ?? 0);
+            $activeSubscribers = (int) ($spAgg->active_subscribers ?? 0);
+
+            return [
+                'totalProviders'     => $totalProviders,
+                'activeSubscribers'  => $activeSubscribers,
+                'pendingSubscribers' => max(0, $totalProviders - $activeSubscribers),
+                'totalWalletOwed'    => (float) ($spAgg->total_wallet_owed ?? 0),
+                'totalSettled'       => (float) ($spAgg->total_settled ?? 0),
+                'totalInvoices'      => (int) ($invAgg->total_invoices ?? 0),
+                'paidInvoices'       => (int) ($invAgg->paid_invoices ?? 0),
+                'pendingInvoices'    => (int) ($invAgg->pending_invoices ?? 0),
+                'paidVolume'         => (float) ($invAgg->paid_volume ?? 0),
+                'typeCounts'         => $typeCounts,
+            ];
+        });
+
+        $totalProviders     = $metrics['totalProviders'];
+        $activeSubscribers  = $metrics['activeSubscribers'];
+        $pendingSubscribers = $metrics['pendingSubscribers'];
+        $totalWalletOwed    = $metrics['totalWalletOwed'];
+        $totalSettled       = $metrics['totalSettled'];
+        $totalInvoices      = $metrics['totalInvoices'];
+        $paidInvoices       = $metrics['paidInvoices'];
+        $pendingInvoices    = $metrics['pendingInvoices'];
+        $paidVolume         = $metrics['paidVolume'];
 
         $providersWithBalance = ServiceProvider::where('wallet_balance', '>', 0)
             ->orderByDesc('wallet_balance')
@@ -60,19 +93,20 @@ class ServiceProviderAdminController extends Controller
             ->get();
 
         $recentProviders = ServiceProvider::latest()->take(6)->get();
-        $recentInvoices = ProviderInvoice::with('provider')->latest()->take(8)->get();
+        $recentInvoices = ProviderInvoice::with('provider:id,name,business_name')->latest()->take(8)->get();
 
-        // Accounts awaiting Admin KYC verification & activation
+        // Accounts awaiting Admin KYC verification & activation (bounded + eager-loaded)
         $pendingAccounts = ServiceProvider::where('approval_status', 'pending')
             ->with(['subscriptionOrders' => fn ($q) => $q->whereIn('status', [
                 ProviderSubscriptionOrder::STATUS_PAID,
                 ProviderSubscriptionOrder::STATUS_APPROVED,
             ])->latest('paid_at')])
             ->latest()
+            ->take(30)
             ->get();
 
-        // Complete log of direct online subscription payments (when paid + full payment details)
-        $recentPaidOrders = ProviderSubscriptionOrder::with(['provider', 'subscription'])
+        // Complete log of direct online subscription payments (bounded + eager-loaded)
+        $recentPaidOrders = ProviderSubscriptionOrder::with(['provider:id,name,business_name', 'subscription'])
             ->whereIn('status', [
                 ProviderSubscriptionOrder::STATUS_PAID,
                 ProviderSubscriptionOrder::STATUS_APPROVED,
@@ -84,8 +118,8 @@ class ServiceProviderAdminController extends Controller
         $byServiceType = [];
         foreach (ProviderServiceType::cases() as $type) {
             $byServiceType[$type->value] = [
-                'enum' => $type,
-                'count' => ServiceProvider::where('service_type', $type->value)->count(),
+                'enum'  => $type,
+                'count' => (int) ($metrics['typeCounts'][$type->value] ?? 0),
             ];
         }
 
@@ -556,15 +590,21 @@ class ServiceProviderAdminController extends Controller
     {
         $providersWithBalance = ServiceProvider::where('wallet_balance', '>', 0)
             ->orderByDesc('wallet_balance')
-            ->get();
+            ->paginate(20, ['*'], 'balances_page');
 
-        $totalOwed = (float) ServiceProvider::sum('wallet_balance');
-        $totalSettled = (float) ServiceProvider::sum('total_settled');
-        $totalEarned = (float) ServiceProvider::sum('total_earned');
+        $totals = ServiceProvider::query()->selectRaw('
+            COALESCE(SUM(wallet_balance), 0) as total_owed,
+            COALESCE(SUM(total_settled), 0) as total_settled,
+            COALESCE(SUM(total_earned), 0) as total_earned
+        ')->first();
 
-        $transactions = ProviderWalletTransaction::with(['provider', 'invoice', 'admin'])
+        $totalOwed    = (float) ($totals->total_owed ?? 0);
+        $totalSettled = (float) ($totals->total_settled ?? 0);
+        $totalEarned  = (float) ($totals->total_earned ?? 0);
+
+        $transactions = ProviderWalletTransaction::with(['provider:id,name,business_name', 'invoice:id,invoice_number', 'admin:id,name'])
             ->latest()
-            ->paginate(25);
+            ->paginate(20);
 
         return view('admin.providers.wallets', compact(
             'providersWithBalance',

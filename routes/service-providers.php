@@ -79,17 +79,21 @@ Route::prefix('p-sub-pay')->name('provider-sub-pay.')->middleware('throttle:30,1
 Route::prefix('provider')->name('provider.')->group(function () {
     Route::middleware('provider.guest')->group(function () {
         Route::get('/login', [ProviderAuthController::class, 'showLogin'])->name('login');
-        Route::post('/login', [ProviderAuthController::class, 'login'])->middleware('throttle:5,1')->name('login.submit');
+        Route::post('/login', [ProviderAuthController::class, 'login'])->middleware('throttle:auth-login')->name('login.submit');
 
         Route::get('/register', [ProviderAuthController::class, 'showRegister'])->name('register');
-        Route::post('/register', [ProviderAuthController::class, 'register'])->middleware('throttle:10,5')->name('register.submit');
+        Route::post('/register', [ProviderAuthController::class, 'register'])->middleware('throttle:auth-register')->name('register.submit');
 
         Route::get('/forgot-password', [ProviderAuthController::class, 'showForgotPassword'])->name('password.request');
-        Route::post('/forgot-password', [ProviderAuthController::class, 'sendOtp'])->middleware('throttle:5,5')->name('password.otp.send');
+        Route::post('/forgot-password', [ProviderAuthController::class, 'sendOtp'])->middleware('throttle:auth-forgot-password')->name('password.otp.send');
 
+        Route::get('/reset-password/{token}', [ProviderAuthController::class, 'showResetLinkForm'])->name('password.reset.form');
+        Route::post('/reset-password', [ProviderAuthController::class, 'submitResetLink'])->middleware('throttle:auth-reset-password')->name('password.reset.submit');
+
+        // Legacy OTP routes safely redirect to the hardened 256-bit reset flow
         Route::get('/reset-password-otp', [ProviderAuthController::class, 'showVerifyReset'])->name('password.verify.form');
-        Route::post('/reset-password-otp/resend', [ProviderAuthController::class, 'resendOtp'])->middleware('throttle:5,5')->name('password.otp.resend');
-        Route::post('/reset-password-otp', [ProviderAuthController::class, 'resetPassword'])->middleware('throttle:10,5')->name('password.otp.reset');
+        Route::post('/reset-password-otp/resend', [ProviderAuthController::class, 'resendOtp'])->middleware('throttle:auth-forgot-password')->name('password.otp.resend');
+        Route::post('/reset-password-otp', [ProviderAuthController::class, 'resetPassword'])->middleware('throttle:auth-reset-password')->name('password.otp.reset');
     });
 
     // ─── 3. Authenticated Service Provider Portal ───

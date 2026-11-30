@@ -65,7 +65,7 @@
     <div class="sign-container" id="sign-form">
         <div class="sign-header">
             <div class="logo">
-                <img src="{{ asset('images/image.png') }}" alt="منصة ثقة">
+                <img src="{{ asset('images/image.webp') }}" alt="منصة ثقة" loading="lazy" decoding="async">
             </div>
             <h1 style="font-size:21px; font-weight:900; color:#ffffff; margin-bottom:4px;">
                 توقيع عقد الإيجار الإلكتروني

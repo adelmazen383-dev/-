@@ -3,61 +3,75 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
+use App\Services\SecurePasswordResetService;
 use Illuminate\Auth\Events\PasswordReset;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Password;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rules;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class NewPasswordController extends Controller
 {
+    public function __construct(private SecurePasswordResetService $resetService)
+    {
+    }
+
     /**
      * Display the password reset view.
      */
     public function create(Request $request): View
     {
-        return view('auth.reset-password', ['request' => $request]);
+        $token  = (string) $request->route('token');
+        $usable = $this->resetService->findUsableToken('web', $token);
+
+        return view('auth.reset-password', [
+            'request'    => $request,
+            'token'      => $token,
+            'tokenValid' => $usable !== null,
+        ]);
     }
 
     /**
-     * Handle an incoming new password request.
-     *
-     * @throws ValidationException
+     * Verify 256-bit hashed single-use token, update password with Argon2id,
+     * and atomically revoke all existing sessions & remember tokens globally.
      */
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request): RedirectResponse|JsonResponse
     {
-        $request->validate([
-            'token' => ['required'],
-            'email' => ['required', 'email'],
-            'password' => ['required', 'confirmed', Rules\Password::defaults()],
+        $validated = $request->validate([
+            'token'    => ['required', 'string', 'size:64'],
+            'password' => ['required', 'confirmed', Rules\Password::min(8)],
+        ], [
+            'token.required'     => 'رابط إعادة التعيين غير صالح.',
+            'token.size'         => 'رابط إعادة التعيين غير صالح.',
+            'password.required'  => 'يرجى إدخال كلمة المرور الجديدة.',
+            'password.confirmed' => 'تأكيد كلمة المرور غير مطابق.',
+            'password.min'       => 'كلمة المرور يجب أن لا تقل عن 8 أحرف.',
         ]);
 
-        // Here we will attempt to reset the user's password. If it is successful we
-        // will update the password on an actual user model and persist it to the
-        // database. Otherwise we will parse the error and return the response.
-        $status = Password::reset(
-            $request->only('email', 'password', 'password_confirmation', 'token'),
-            function (User $user) use ($request) {
-                $user->forceFill([
-                    'password' => Hash::make($request->password),
-                    'remember_token' => Str::random(60),
-                ])->save();
-
-                event(new PasswordReset($user));
-            }
+        $result = $this->resetService->consumeAndResetPassword(
+            'web',
+            $validated['token'],
+            $validated['password'],
+            $request->ip()
         );
 
-        // If the password was successfully reset, we will redirect the user back to
-        // the application's home authenticated view. If there is an error we can
-        // redirect them back to where they came from with their error message.
-        return $status == Password::PASSWORD_RESET
-                    ? redirect()->route('login')->with('status', __($status))
-                    : back()->withInput($request->only('email'))
-                        ->withErrors(['email' => __($status)]);
+        if (! $result['success']) {
+            if ($request->expectsJson() || $request->wantsJson()) {
+                return response()->json(['message' => $result['error']], 422);
+            }
+            return back()->withErrors(['token' => $result['error']]);
+        }
+
+        event(new PasswordReset($result['account']));
+
+        if ($request->expectsJson() || $request->wantsJson()) {
+            return response()->json([
+                'message' => 'تم تحديث كلمة المرور بنجاح وإنهاء جميع الجلسات السابقة.',
+            ], 200);
+        }
+
+        return redirect()->route('login')
+            ->with('status', 'تم تحديث كلمة المرور بنجاح وإنهاء جميع الجلسات السابقة. يمكنك الآن تسجيل الدخول.');
     }
 }

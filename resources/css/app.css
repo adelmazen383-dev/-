@@ -242,3 +242,16 @@ span.flatpickr-weekday {
 .flatpickr-time .flatpickr-am-pm:focus {
     background: #d1fae5 !important;
 }
+
+/* ===== Thiqa Skeleton Loading Shimmer (Zero Blank White Screens) ===== */
+@keyframes thiqa-shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+
+.thiqa-skel {
+    background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+    background-size: 200% 100%;
+    animation: thiqa-shimmer 1.35s ease-in-out infinite;
+}
+

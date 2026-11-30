@@ -9,7 +9,7 @@
     <div class="max-w-3xl mx-auto">
         <div class="mb-4 rounded-2xl bg-[#141311] text-white px-4 py-3.5 flex items-center justify-between gap-3 border border-amber-500/30 shadow">
             <div class="flex items-center gap-3">
-                <img src="{{ asset('images/thiqa-gold-logo.png') }}" alt="منصة ثقة" class="w-10 h-10 object-contain shrink-0">
+                <img src="{{ asset('images/thiqa-gold-logo.webp') }}" alt="منصة ثقة" class="w-10 h-10 object-contain shrink-0" loading="lazy" decoding="async">
                 <div>
                     <div class="text-xs font-black text-amber-300">
                         @if($type === 'coordination')

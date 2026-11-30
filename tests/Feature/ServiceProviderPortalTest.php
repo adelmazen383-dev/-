@@ -311,42 +311,48 @@ class ServiceProviderPortalTest extends TestCase
             'password' => 'OldPassword123!',
         ]);
 
-        // 1. Request OTP using phone number
+        // 1. Request password reset link via email (unified response — never leaks email existence)
         $this->post(route('provider.password.otp.send'), [
-            'identifier' => '0554443332',
-        ])->assertRedirect(route('provider.password.verify.form'));
+            'email' => 'otp-user@example.com',
+        ])->assertRedirect();
 
-        $capturedCode = null;
-        Mail::assertSent(ProviderPasswordResetOtpMail::class, function (ProviderPasswordResetOtpMail $mail) use ($provider, &$capturedCode) {
-            $capturedCode = $mail->otpCode;
-            return $mail->hasTo($provider->email) && strlen($mail->otpCode) === 6;
+        $capturedUrl = null;
+        Mail::assertSent(\App\Mail\SecurePasswordResetMail::class, function (\App\Mail\SecurePasswordResetMail $mail) use ($provider, &$capturedUrl) {
+            $capturedUrl = $mail->resetUrl;
+            return $mail->hasTo($provider->email) && $mail->ttlMinutes === 15;
         });
 
-        $this->assertNotNull($capturedCode);
+        $this->assertNotNull($capturedUrl);
+        $rawToken = basename((string) parse_url($capturedUrl, PHP_URL_PATH));
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $rawToken);
 
-        // 2. Wrong OTP is rejected and increments attempt counter
-        $wrongCode = $capturedCode === '000000' ? '111111' : '000000';
-        $this->post(route('provider.password.otp.reset'), [
-            'otp_code'              => $wrongCode,
+        // 2. Tampered token is rejected cleanly
+        $this->post(route('provider.password.reset.submit'), [
+            'token'                 => str_repeat('a', 64),
             'password'              => 'NewSecret999!',
             'password_confirmation' => 'NewSecret999!',
-        ])->assertSessionHasErrors('otp_code');
+        ])->assertSessionHasErrors('token');
 
-        $otpRow = ProviderPasswordOtp::where('service_provider_id', $provider->id)->latest('id')->firstOrFail();
-        $this->assertSame(1, $otpRow->attempts);
-
-        // 3. Valid 6-digit OTP resets password cleanly and redirects to unified login
-        $this->post(route('provider.password.otp.reset'), [
-            'otp_code'              => $capturedCode,
+        // 3. Valid 256-bit token resets password with Argon2id, revokes sessions, and redirects to unified login
+        $this->post(route('provider.password.reset.submit'), [
+            'token'                 => $rawToken,
             'password'              => 'NewSecret999!',
             'password_confirmation' => 'NewSecret999!',
         ])->assertRedirect(route('login'));
 
         $provider->refresh();
+        $this->assertSame('argon2id', Hash::info($provider->getRawOriginal('password'))['algoName']);
         $this->assertTrue(Hash::check('NewSecret999!', $provider->password));
         $this->assertFalse(Hash::check('OldPassword123!', $provider->password));
 
-        // 4. Provider can now log in with the new password via unified /login (email only)
+        // 4. Token cannot be reused (strict single-use)
+        $this->post(route('provider.password.reset.submit'), [
+            'token'                 => $rawToken,
+            'password'              => 'AnotherPass999!',
+            'password_confirmation' => 'AnotherPass999!',
+        ])->assertSessionHasErrors('token');
+
+        // 5. Provider can now log in with the new password via unified /login (email only)
         $this->post(route('login'), [
             'email'    => 'otp-user@example.com',
             'password' => 'NewSecret999!',
@@ -579,11 +585,11 @@ class ServiceProviderPortalTest extends TestCase
 
         $provider = ServiceProvider::where('email', 'pdf-img@example.com')->firstOrFail();
 
-        // Admin views PNG image inline -> exact image/png + inline disposition
+        // Admin views uploaded PNG image (auto-compressed to WebP) inline -> exact image/webp + inline disposition
         $imgRes = $this->actingAs($admin, 'web')
             ->get(route('admin.providers.document', [$provider, 'national_id_front']));
         $imgRes->assertOk();
-        $this->assertStringContainsString('image/png', (string) $imgRes->headers->get('Content-Type'));
+        $this->assertStringContainsString('image/webp', (string) $imgRes->headers->get('Content-Type'));
         $this->assertStringContainsString('inline', (string) $imgRes->headers->get('Content-Disposition'));
 
         // Admin views PDF inline -> exact application/pdf + inline disposition + Accept-Ranges
@@ -688,7 +694,7 @@ class ServiceProviderPortalTest extends TestCase
     public function test_provider_login_accepts_email_only_rejects_phone_and_logout_works(): void
     {
         $admin = $this->createAdmin();
-        $admin->update(['password' => bcrypt('AdminSecret123!')]);
+        $admin->update(['password' => 'AdminSecret123!']);
 
         $provider = $this->createProvider([
             'email'    => 'emailonly@example.com',

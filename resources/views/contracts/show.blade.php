@@ -319,7 +319,7 @@
                             {{ $sig->role === 'lessee' ? 'توقيع المستأجر' : 'توقيع المالك' }}
                         </p>
                         <div class="bg-white rounded-lg p-2 mb-2">
-                            <img src="{{ asset($sig->signature_path) }}" alt="التوقيع" class="max-h-24 mx-auto">
+                            <img src="{{ asset($sig- loading="lazy" decoding="async">signature_path) }}" alt="التوقيع" class="max-h-24 mx-auto">
                         </div>
                         <p class="text-slate-600 text-xs">{{ $sig->signed_at?->format('Y/m/d H:i') }} · IP: {{ $sig->ip_address }}</p>
                     </div>

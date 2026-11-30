@@ -2,7 +2,7 @@
     <!-- Brand & Header -->
     <div class="text-center mb-6">
         <div class="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-white p-2.5 shadow-xl shadow-emerald-950/40 mb-3 border border-emerald-400/30">
-            <img src="{{ asset('images/image.png') }}" alt="شعار منصة ثقة" class="w-full h-full object-contain">
+            <img src="{{ asset('images/image.webp') }}" alt="شعار منصة ثقة" class="w-full h-full object-contain">
         </div>
         <h1 class="text-2xl font-black text-white">تسجيل الدخول</h1>
         <p class="text-emerald-200/85 text-xs sm:text-sm mt-1">بوابة موحدة للإدارة ومقدمي الخدمات عبر البريد الإلكتروني</p>

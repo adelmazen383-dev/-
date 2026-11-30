@@ -628,7 +628,7 @@
     <!-- ===== Admin Toolbar ===== -->
     <div class="admin-bar">
         <div class="brand-group">
-            <img src="{{ asset('images/image.png') }}" alt="توثيق العقود" class="brand-logo-mini">
+            <img src="{{ asset('images/image.webp') }}" alt="توثيق العقود" class="brand-logo-mini" loading="lazy" decoding="async">
             <div>
                 <strong style="font-size:13px; color:#ffffff;">كارت حجز الوحدة السكنية</strong>
                 <span style="font-size:11px; color:#a7f3d0; margin-right:6px;">#{{ $invoice->invoice_number }}</span>
@@ -695,12 +695,12 @@
 
                 <!-- Watermark -->
                 <div class="watermark-bg">
-                    <img src="{{ asset('images/image.png') }}" alt="توثيق العقود">
+                    <img src="{{ asset('images/image.webp') }}" alt="توثيق العقود" loading="lazy" decoding="async">
                 </div>
 
                 <!-- Header: Small Logo + Title -->
                 <div class="header-section">
-                    <img src="{{ asset('images/image.png') }}" alt="توثيق العقود" class="header-logo">
+                    <img src="{{ asset('images/image.webp') }}" alt="توثيق العقود" class="header-logo" loading="lazy" decoding="async">
                     <h1 class="header-title">تفاصيل حجز الوحدة السكنية</h1>
                     <p class="header-subtitle">TAOTHEEQ AL-OQOOD PLATFORM</p>
                 </div>

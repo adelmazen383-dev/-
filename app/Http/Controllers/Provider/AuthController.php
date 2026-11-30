@@ -6,7 +6,7 @@ use App\Enums\ProviderServiceType;
 use App\Http\Controllers\Controller;
 use App\Models\ServiceProvider;
 use App\Services\ProviderDocumentService;
-use App\Services\ProviderOtpService;
+use App\Services\SecurePasswordResetService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -17,7 +17,7 @@ use Illuminate\Validation\Rules\Password;
 
 class AuthController extends Controller
 {
-    public function __construct(private ProviderOtpService $otpService)
+    public function __construct(private SecurePasswordResetService $resetService)
     {
     }
 
@@ -55,7 +55,7 @@ class AuthController extends Controller
         $provider = ServiceProvider::whereRaw('LOWER(email) = ?', [$email])->first();
 
         if (!$provider || !Hash::check($validated['password'], $provider->password)) {
-            RateLimiter::hit($throttleKey, 60);
+            RateLimiter::hit($throttleKey, 900);
             return back()
                 ->withInput($request->only('email', 'remember'))
                 ->withErrors(['email' => 'بيانات تسجيل الدخول غير صحيحة. تأكد من البريد الإلكتروني وكلمة المرور.']);
@@ -69,8 +69,16 @@ class AuthController extends Controller
 
         RateLimiter::clear($throttleKey);
 
+        // Transparently upgrade legacy Bcrypt hashes to Argon2id on login
+        if (Hash::needsRehash($provider->password)) {
+            $provider->forceFill([
+                'password' => Hash::driver('argon2id')->make($validated['password']),
+            ])->save();
+        }
+
         Auth::guard('provider')->login($provider, $request->boolean('remember'));
         $request->session()->regenerate();
+        $request->session()->put('auth_provider_session_version', (int) ($provider->session_version ?? 1));
         $provider->forceFill(['last_login_at' => now()])->save();
 
         return redirect()->intended(route('provider.dashboard'))
@@ -210,6 +218,11 @@ class AuthController extends Controller
 
         Auth::guard('provider')->login($provider);
         $request->session()->regenerate();
+        $request->session()->put('auth_provider_session_version', (int) ($provider->session_version ?? 1));
+
+        // Clear cached admin pending-accounts badge & metrics
+        \Illuminate\Support\Facades\Cache::forget('admin.pending_accounts_count');
+        \Illuminate\Support\Facades\Cache::forget('admin.providers.dashboard_metrics');
 
         return redirect()->route('provider.dashboard')
             ->with('success', 'تم تسجيل حسابك ورفع وثائقك بنجاح! حسابك الآن بانتظار اعتماد وتفعيل الإدارة، ويمكنك الاشتراك مباشرة في أي باقة من صفحة الباقات.');
@@ -226,143 +239,103 @@ class AuthController extends Controller
             ->with('success', 'تم تسجيل الخروج بنجاح.');
     }
 
-    /* ── Forgot Password + OTP Flow ── */
+    /* ── Hardened 256-Bit Password Reset Flow (Zero Enumeration, Constant-Time, Queued, Argon2id) ── */
 
     public function showForgotPassword()
     {
         return view('provider.auth.forgot-password');
     }
 
+    /**
+     * Constant-time, enumeration-safe password reset request handler for Service Providers.
+     * Immediately enqueues lookup + 256-bit hashed token + email delivery into background queue.
+     */
     public function sendOtp(Request $request)
     {
+        $rawEmail = (string) ($request->input('email') ?: $request->input('identifier', ''));
+        $request->merge(['email' => strtolower(trim($rawEmail))]);
+
         $validated = $request->validate([
-            'identifier' =>['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email', 'max:255'],
         ], [
-            'identifier.required' =>'يرجى إدخال البريد الإلكتروني أو رقم الجوال المسجل.',
+            'email.required' => 'يرجى إدخال البريد الإلكتروني.',
+            'email.email'    => 'يرجى إدخال بريد إلكتروني صحيح.',
         ]);
 
-        $provider = $this->otpService->findProviderByIdentifier($validated['identifier']);
+        // Offload DB lookup, 256-bit token issuance & email sending to async worker (zero timing leak)
+        $this->resetService->enqueueResetRequest('provider', $validated['email'], $request->ip());
 
-        if (!$provider) {
-            return back()
-                ->withInput()
-                ->withErrors(['identifier' =>'لم نتمكن من العثور على حساب مقدم خدمة مطابق لهذا البريد الإلكتروني أو رقم الجوال.']);
+        if ($request->expectsJson() || $request->wantsJson()) {
+            return response()->json([
+                'message' => SecurePasswordResetService::UNIFIED_RESPONSE_MESSAGE,
+            ], 200);
         }
 
-        if (!$provider->is_active) {
-            return back()
-                ->withInput()
-                ->withErrors(['identifier' =>'هذا الحساب موقوف حالياً. يُرجى التواصل مع الإدارة.']);
-        }
-
-        $result = $this->otpService->sendResetOtp($provider, $request->ip());
-
-        if (!$result['success']) {
-            if (!empty($result['cooldown'])) {
-                $request->session()->put('provider_otp_reset', [
-                    'provider_id' =>$provider->id,
-                    'masked_email' =>$provider->maskedEmail(),
-                    'sent_at' =>now()->timestamp - (ProviderOtpService::RESEND_COOLDOWN_SECONDS - $result['cooldown']),
-                ]);
-                return redirect()->route('provider.password.verify.form')
-                    ->with('warning', $result['error']);
-            }
-            return back()->withInput()->with('error', $result['error']);
-        }
-
-        $request->session()->put('provider_otp_reset', [
-            'provider_id' =>$provider->id,
-            'masked_email' =>$result['masked_email'],
-            'sent_at' =>now()->timestamp,
-        ]);
-
-        return redirect()->route('provider.password.verify.form')
-            ->with('success', 'تم إرسال رمز التحقق (OTP) المكوّن من 6 أرقام إلى بريدك الإلكتروني: ' . $result['masked_email']);
+        return back()->with('success', SecurePasswordResetService::UNIFIED_RESPONSE_MESSAGE);
     }
 
-    public function showVerifyReset(Request $request)
+    public function showResetLinkForm(string $token)
     {
-        $ctx = $request->session()->get('provider_otp_reset');
-        if (!$ctx || empty($ctx['provider_id'])) {
-            return redirect()->route('provider.password.request')
-                ->with('error', 'يرجى إدخال بريدك الإلكتروني أو رقم جوالك أولاً لطلب رمز التحقق.');
+        $usable = $this->resetService->findUsableToken('provider', $token);
+
+        return view('provider.auth.reset-password', [
+            'token'      => $token,
+            'tokenValid' => $usable !== null,
+        ]);
+    }
+
+    public function submitResetLink(Request $request)
+    {
+        $validated = $request->validate([
+            'token'    => ['required', 'string', 'size:64'],
+            'password' => ['required', 'confirmed', Password::min(8)],
+        ], [
+            'token.required'     => 'رابط إعادة التعيين غير صالح.',
+            'token.size'         => 'رابط إعادة التعيين غير صالح.',
+            'password.required'  => 'يرجى إدخال كلمة المرور الجديدة.',
+            'password.confirmed' => 'تأكيد كلمة المرور غير مطابق.',
+            'password.min'       => 'كلمة المرور يجب أن لا تقل عن 8 أحرف.',
+        ]);
+
+        $result = $this->resetService->consumeAndResetPassword(
+            'provider',
+            $validated['token'],
+            $validated['password'],
+            $request->ip()
+        );
+
+        if (! $result['success']) {
+            if ($request->expectsJson() || $request->wantsJson()) {
+                return response()->json(['message' => $result['error']], 422);
+            }
+            return back()->withErrors(['token' => $result['error']]);
         }
 
-        $elapsed = max(0, now()->timestamp - (int) ($ctx['sent_at'] ?? 0));
-        $cooldown = max(0, ProviderOtpService::RESEND_COOLDOWN_SECONDS - $elapsed);
+        if ($request->expectsJson() || $request->wantsJson()) {
+            return response()->json([
+                'message' => 'تم تحديث كلمة المرور بنجاح وإنهاء جميع الجلسات السابقة.',
+            ], 200);
+        }
 
-        return view('provider.auth.reset-password-otp', [
-            'maskedEmail' =>$ctx['masked_email'] ?? '***',
-            'cooldown' =>$cooldown,
-        ]);
+        return redirect()->route('login')
+            ->with('success', 'تم تحديث كلمة المرور بنجاح وإنهاء جميع الجلسات السابقة. يمكنك الآن تسجيل الدخول.');
+    }
+
+    /**
+     * Legacy OTP path redirect to hardened 256-bit reset flow.
+     */
+    public function showVerifyReset(Request $request)
+    {
+        return redirect()->route('provider.password.request');
     }
 
     public function resendOtp(Request $request)
     {
-        $ctx = $request->session()->get('provider_otp_reset');
-        if (!$ctx || empty($ctx['provider_id'])) {
-            return redirect()->route('provider.password.request');
-        }
-
-        $provider = ServiceProvider::find($ctx['provider_id']);
-        if (!$provider) {
-            $request->session()->forget('provider_otp_reset');
-            return redirect()->route('provider.password.request');
-        }
-
-        $result = $this->otpService->sendResetOtp($provider, $request->ip());
-        if (!$result['success']) {
-            return back()->with('error', $result['error']);
-        }
-
-        $request->session()->put('provider_otp_reset', [
-            'provider_id' =>$provider->id,
-            'masked_email' =>$result['masked_email'],
-            'sent_at' =>now()->timestamp,
-        ]);
-
-        return back()->with('success', 'تم إرسال رمز تحقق جديد إلى بريدك الإلكتروني: ' . $result['masked_email']);
+        return redirect()->route('provider.password.request');
     }
 
     public function resetPassword(Request $request)
     {
-        $ctx = $request->session()->get('provider_otp_reset');
-        if (!$ctx || empty($ctx['provider_id'])) {
-            return redirect()->route('provider.password.request')
-                ->with('error', 'انتهت جلسة الاستعادة. يُرجى طلب رمز تحقق جديد.');
-        }
-
-        $validated = $request->validate([
-            'otp_code' =>['required', 'string', 'size:6'],
-            'password' =>['required', 'confirmed', Password::min(8)],
-        ], [
-            'otp_code.required' =>'يرجى إدخال رمز التحقق المكوّن من 6 أرقام.',
-            'otp_code.size' =>'رمز التحقق يجب أن يتكون من 6 أرقام.',
-            'password.required' =>'يرجى إدخال كلمة المرور الجديدة.',
-            'password.confirmed' =>'تأكيد كلمة المرور غير مطابق.',
-            'password.min' =>'كلمة المرور يجب أن لا تقل عن 8 أحرف.',
-        ]);
-
-        $provider = ServiceProvider::find($ctx['provider_id']);
-        if (!$provider) {
-            $request->session()->forget('provider_otp_reset');
-            return redirect()->route('provider.password.request')
-                ->with('error', 'الحساب غير موجود.');
-        }
-
-        $result = $this->otpService->verifyAndResetPassword(
-            $provider,
-            $validated['otp_code'],
-            $validated['password']
-        );
-
-        if (!$result['success']) {
-            return back()->withInput($request->only('otp_code'))->withErrors(['otp_code' =>$result['error']]);
-        }
-
-        $request->session()->forget('provider_otp_reset');
-
-        return redirect()->route('login')
-            ->with('success', 'تم تحديث كلمة المرور بنجاح! يمكنك الآن تسجيل الدخول بكلمة المرور الجديدة.');
+        return redirect()->route('provider.password.request');
     }
 }

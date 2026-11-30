@@ -23,6 +23,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // ─── Verify payment amounts ───
         $middleware->append(\App\Http\Middleware\VerifyPaymentAmount::class);
 
+        // ─── Global session-version revocation guard (all web & provider routes) ───
+        $middleware->web(append: [
+            \App\Http\Middleware\EnsureSessionVersionValid::class,
+        ]);
+
         // ─── Middleware aliases for Service Providers portal ───
         $middleware->alias([
             'provider.auth'            => \App\Http\Middleware\EnsureProviderAuthenticated::class,

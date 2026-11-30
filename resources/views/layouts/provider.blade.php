@@ -152,7 +152,7 @@
     <aside id="p-sidebar" class="p-sidebar">
         <div class="p-4 border-b border-emerald-400/20 flex items-center gap-3">
             <div class="w-10 h-10 rounded-xl bg-white border border-emerald-400/30 flex items-center justify-center p-1 shrink-0 shadow">
-                <img src="{{ asset('images/image.png') }}" alt="منصة ثقة" class="w-full h-full object-contain">
+                <img src="{{ asset('images/image.webp') }}" alt="منصة ثقة" decoding="async" class="w-full h-full object-contain">
             </div>
             <div class="overflow-hidden">
                 <div class="text-white font-extrabold text-sm truncate">{{ $authProvider?->business_name ?? 'مقدم خدمة' }}</div>
@@ -353,7 +353,12 @@
                 </div>
             @endif
 
-            @yield('content')
+            <div id="thiqa-page-skeleton" class="hidden" aria-hidden="true">
+                <x-skeleton variant="page" :rows="4" />
+            </div>
+            <div id="thiqa-page-content">
+                @yield('content')
+            </div>
         </main>
     </div>
 

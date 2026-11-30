@@ -133,8 +133,15 @@ class DashboardController extends Controller
             return back()->withErrors(['current_password' => 'كلمة المرور الحالية غير صحيحة.']);
         }
 
-        $provider->update(['password' => $validated['password']]);
+        $provider->forceFill([
+            'password' => Hash::driver('argon2id')->make($validated['password']),
+        ])->save();
 
-        return back()->with('success', 'تم تغيير كلمة المرور بنجاح.');
+        // Revoke all other active provider sessions & remember tokens globally
+        $provider->revokeAllSessions();
+        $request->session()->regenerate();
+        $request->session()->put('auth_provider_session_version', (int) ($provider->fresh()->session_version ?? 1));
+
+        return back()->with('success', 'تم تغيير كلمة المرور بنجاح وتم تأمين حسابك على جميع الأجهزة.');
     }
 }

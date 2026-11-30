@@ -12,8 +12,8 @@
     <link rel="canonical" href="{{ url()->current() }}">
     <link rel="alternate" hreflang="ar-SA" href="{{ url()->current() }}">
     <link rel="alternate" hreflang="x-default" href="{{ url()->current() }}">
-    <link rel="icon" type="image/png" href="{{ asset('images/image.png') }}">
-    <link rel="apple-touch-icon" href="{{ asset('images/image.png') }}">
+    <link rel="icon" type="image/png" href="{{ asset('images/image.webp') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/image.webp') }}">
     <meta property="og:type" content="website">
     <meta property="og:locale" content="ar_SA">
     <meta property="og:site_name" content="منصة ثقة">
@@ -101,7 +101,7 @@
 
         <div class="text-center mb-6">
             <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-white border border-emerald-400/30 shadow-lg mb-3 p-2">
-                <img src="{{ asset('images/image.png') }}" alt="شعار منصة ثقة" class="w-full h-full object-contain">
+                <img src="{{ asset('images/image.webp') }}" alt="شعار منصة ثقة" class="w-full h-full object-contain">
             </div>
             <h1 class="text-xl sm:text-2xl font-black text-white tracking-tight">منصة ثقة — بوابة مقدمي الخدمات</h1>
             <p class="text-xs sm:text-sm text-emerald-200/85 mt-1">نظام متكامل لإصدار الفواتير الإلكترونية وتحصيل المدفوعات وإدارة المحفظة</p>

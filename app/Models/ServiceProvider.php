@@ -68,7 +68,21 @@ class ServiceProvider extends Authenticatable
             'wallet_balance'         => 'decimal:2',
             'total_earned'           => 'decimal:2',
             'total_settled'          => 'decimal:2',
+            'session_version'        => 'integer',
         ];
+    }
+
+    /**
+     * Atomically invalidate all active sessions and remember tokens across all devices.
+     */
+    public function revokeAllSessions(): void
+    {
+        $nextVersion = ((int) ($this->session_version ?? 1)) + 1;
+
+        $this->forceFill([
+            'session_version' => $nextVersion,
+            'remember_token'  => \Illuminate\Support\Str::random(60),
+        ])->save();
     }
 
     /* ── Relationships ── */

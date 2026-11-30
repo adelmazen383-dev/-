@@ -20,9 +20,15 @@ class PasswordController extends Controller
             'password' => ['required', Password::defaults(), 'confirmed'],
         ]);
 
-        $request->user()->update([
-            'password' => Hash::make($validated['password']),
-        ]);
+        $user = $request->user();
+        $user->forceFill([
+            'password' => Hash::driver('argon2id')->make($validated['password']),
+        ])->save();
+
+        // Revoke all other active sessions & remember tokens globally
+        $user->revokeAllSessions($request->session()->getId());
+        $request->session()->regenerate();
+        $request->session()->put('auth_web_session_version', (int) ($user->fresh()->session_version ?? 1));
 
         return back()->with('status', 'password-updated');
     }

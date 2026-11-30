@@ -38,11 +38,13 @@ class AuthenticatedSessionController extends Controller
 
         if ($guard === 'provider') {
             $provider = Auth::guard('provider')->user();
+            $request->session()->put('auth_provider_session_version', (int) ($provider?->session_version ?? 1));
             return redirect()->intended(route('provider.dashboard', absolute: false))
                 ->with('success', 'أهلاً بك يا ' . ($provider?->name ?? '') . '!');
         }
 
         $user = Auth::guard('web')->user();
+        $request->session()->put('auth_web_session_version', (int) ($user?->session_version ?? 1));
 
         if ($user && $user->hasRole('admin')) {
             return redirect()->intended(route('dashboard', absolute: false));

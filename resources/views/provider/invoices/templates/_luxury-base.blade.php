@@ -13,7 +13,7 @@
     <div class="bg-[#141311] text-white px-6 py-6 text-center relative">
         <div class="flex flex-col items-center justify-center">
             <img src="{{ asset('images/thiqa-gold-logo.png') }}" alt="منصة ثقة"
-                 class="w-16 h-16 sm:w-20 sm:h-20 object-contain mb-2.5 drop-shadow">
+                 class="w-16 h-16 sm:w-20 sm:h-20 object-contain mb-2.5 drop-shadow" loading="lazy" decoding="async">
             <h2 class="text-xl sm:text-2xl font-black tracking-tight text-white">فاتورة إلكترونية</h2>
             <div class="text-[11px] font-bold tracking-[0.22em] text-[#c8a464] uppercase mt-1">
                 ELECTRONIC INVOICE
@@ -192,7 +192,7 @@
         <!-- Luxury Light-Gray Platform Footer Box -->
         <div class="rounded-2xl bg-[#f3f4f6] px-5 py-5 text-center border border-slate-200/60">
             <img src="{{ asset('images/thiqa-gold-logo.png') }}" alt="منصة ثقة"
-                 class="w-10 h-10 object-contain mx-auto mb-1.5">
+                 class="w-10 h-10 object-contain mx-auto mb-1.5" loading="lazy" decoding="async">
             <div class="text-base font-black text-slate-900 tracking-wide">منصة ثقة | THIQA</div>
             <div class="text-xs font-bold text-slate-600 mt-0.5">{{ $provider->business_name }}</div>
             <div class="text-xs text-slate-500 mt-2">شكراً لثقتكم بنا</div>
