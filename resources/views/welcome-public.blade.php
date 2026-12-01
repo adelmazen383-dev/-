@@ -805,7 +805,7 @@
             <div class="navbar-links">
                 <a href="#features" class="nav-item">المميزات</a>
                 <a href="{{ route('provider.landing') }}" class="nav-item" style="color: #6ee7b7; font-weight: 800;">بوابة مقدمي الخدمات</a>
-                <a href="#properties" class="nav-item">العقارات المدارة</a>
+                <a href="#properties" class="nav-item">القطاعات والخدمات</a>
                 <a href="#payment" class="nav-item">طرق الدفع</a>
                 <a href="{{ route('verify.index') }}" class="nav-item">التحقق من عقد</a>
             </div>
@@ -834,7 +834,7 @@
                 <li><a href="{{ route('provider.landing') }}" style="color:#6ee7b7; font-weight:800;">بوابة مقدمي الخدمات</a></li>
                 <li><a href="{{ route('provider.register') }}">التسجيل كمقدم خدمة</a></li>
                 <li><a href="#features" onclick="toggleMobileMenu()">المميزات والخدمات</a></li>
-                <li><a href="#properties" onclick="toggleMobileMenu()">العقارات والوحدات</a></li>
+                <li><a href="#properties" onclick="toggleMobileMenu()">القطاعات والخدمات المدارة</a></li>
                 <li><a href="#payment" onclick="toggleMobileMenu()">طرق الدفع المعتمدة</a></li>
                 <li><a href="{{ route('verify.index') }}">التحقق من صحة عقد</a></li>
                 <li><a href="/terms">الشروط والأحكام</a></li>
@@ -855,11 +855,11 @@
     <!-- Hero -->
     <section class="hero">
         <div class="hero-badge">
-            <span>🛡️ نظام إدارة الحجوزات والتوثيق الإلكتروني المعتمد</span>
+            <span>منصة رقمية متكاملة للفواتير الإلكترونية وتوثيق العقود في السعودية</span>
         </div>
-        <h1>منصة توثيق العقود وإدارة الحجوزات الفندقية</h1>
+        <h1>منصة ثقة للفواتير الإلكترونية وتوثيق العقود ومقدمي الخدمات</h1>
         <p>
-            حلول رقمية متكاملة لتوثيق عقود الإيجار وإدارة حجوزات الوحدات السكنية والفندقية، مع دعم بوابات الدفع الإلكتروني المعتمدة رسمياً في المملكة العربية السعودية.
+            حلول رقمية متكاملة لمقدمي الخدمات من منسقي الحفلات والمناسبات والمصورين وأصحاب الشقق والأجنحة الفندقية والخدمات الحرة، لإصدار الفواتير الإلكترونية وتوثيق العقود وتحصيل المدفوعات عبر Apple Pay ومدى وتابي وتمارا.
         </p>
 
         <!-- Prominent Call To Action -->
@@ -917,73 +917,91 @@
     <section class="features-section" id="features">
         <div class="section-header">
             <h2>مميزات منصة ثقة</h2>
-            <p>أدوات متطورة وشاملة تلبي احتياجات إدارة العقود والوحدات والحجوزات</p>
+            <p>أدوات احترافية متكاملة للتنسيق والتصوير والأجنحة الفندقية ومختلف الخدمات التجارية</p>
         </div>
 
         <div class="features-grid">
             <div class="feature-card">
-                <div class="feature-icon-wrapper">📄</div>
-                <h3>توثيق العقود رقمياً</h3>
-                <p>إنشاء وإدارة عقود الإيجار إلكترونياً مع التوقيع الرقمي والتوثيق القانوني الكامل وحفظ السجلات بشكل آمن.</p>
+                <div class="feature-icon-wrapper">
+                    <svg style="width:24px;height:24px;color:#34d399;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
+                </div>
+                <h3>دفع إلكتروني وتقسيط فوري</h3>
+                <p>تحصيل معتمد عبر Apple Pay ومدى وVisa وMastercard بالإضافة للتقسيط على 4 دفعات عبر تابي وتمارا لجميع القطاعات.</p>
             </div>
             <div class="feature-card">
-                <div class="feature-icon-wrapper">🏠</div>
-                <h3>إدارة الوحدات السكنية</h3>
-                <p>إدارة شاملة للشقق والأجنحة الفندقية، متابعة التوافر، وحالة النزلاء ومواعيد الدخول والمغادرة في مكان واحد.</p>
+                <div class="feature-icon-wrapper">
+                    <svg style="width:24px;height:24px;color:#34d399;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                </div>
+                <h3>فواتير مخصصة للمصورين</h3>
+                <p>إصدار فواتير احترافية لباقات التصوير الفوتوغرافي والفيديو تشمل نوع الجلسة والموقع ووقت الحضور والمدة وتحصيل العربون.</p>
             </div>
             <div class="feature-card">
-                <div class="feature-icon-wrapper">💳</div>
-                <h3>دفع إلكتروني فوري</h3>
-                <p>سداد إلكتروني معتمد يدعم Apple Pay وبطاقات مدى وVisa وMastercard مع إشعارات تسوية تلقائية.</p>
+                <div class="feature-icon-wrapper">
+                    <svg style="width:24px;height:24px;color:#34d399;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+                </div>
+                <h3>تنسيق الحفلات والمناسبات</h3>
+                <p>نماذج طلب منسق متكاملة لتوثيق تفاصيل المناسبة وتجهيز القاعات والغرف مع إرفاق عروض الأسعار وتحصيل الدفعات إلكترونياً.</p>
             </div>
             <div class="feature-card">
-                <div class="feature-icon-wrapper">📱</div>
-                <h3>كروت حجز ذكية</h3>
-                <p>كارت حجز تفاعلي يتيح للعميل اختيار وسيلة الدفع المفضلة، تحميل كارت الحجز كصورة، والوصول الفوري للتفاصيل.</p>
+                <div class="feature-icon-wrapper">
+                    <svg style="width:24px;height:24px;color:#34d399;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                </div>
+                <h3>توثيق العقود والأجنحة الفندقية</h3>
+                <p>إدارة حجوزات الشقق والشاليهات والأجنحة الفندقية مع إصدار وتوقيع عقود إيجار إلكترونية موثّقة برمز تحقق QR.</p>
             </div>
             <div class="feature-card">
-                <div class="feature-icon-wrapper">✍️</div>
-                <h3>توقيع إلكتروني معتمد</h3>
-                <p>توقيع العقود إلكترونياً بالبصمة الرقمية والتحقق بالرسائل النصية والرمز السري في دقائق معدودة.</p>
+                <div class="feature-icon-wrapper">
+                    <svg style="width:24px;height:24px;color:#34d399;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                </div>
+                <h3>تنظيم المواعيد والتذكير التلقائي</h3>
+                <p>صفحة «مواعيدي» لحفظ مواعيد جلساتك ومناسباتك وحجوزاتك مع إشعار تذكير تلقائي داخل المنصة قبل 48 ساعة من كل موعد.</p>
             </div>
             <div class="feature-card">
-                <div class="feature-icon-wrapper">📊</div>
-                <h3>تقارير وإحصائيات دقيقة</h3>
-                <p>لوحة تحكم إدارية متكاملة لمتابعة الفواتير المحصلة، الحجوزات النشطة، والبيانات المالية بدقة متناهية.</p>
+                <div class="feature-icon-wrapper">
+                    <svg style="width:24px;height:24px;color:#34d399;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+                </div>
+                <h3>محفظة مالية وتقارير فورية</h3>
+                <p>إضافة فورية لصافي الفواتير المدفوعة إلى محفظتك مع متابعة دقيقة للعمليات وتحويل منتظم لمستحقاتك لحسابك البنكي.</p>
             </div>
         </div>
     </section>
 
-    <!-- Properties Showcase -->
+    <!-- Sectors & Managed Services Showcase -->
     <section class="properties-section" id="properties">
         <div class="section-header">
-            <h2>نماذج من العقارات المدارة</h2>
-            <p>وحدات سكنية وفندقية راقية ومجهزة بالكامل في أفضل المواقع بالمملكة</p>
+            <h2>نماذج من الخدمات والقطاعات المدارة</h2>
+            <p>منصة واحدة تخدم منسقي المناسبات والمصورين وأصحاب الأجنحة الفندقية والخدمات الحرة في جميع مدن المملكة</p>
         </div>
 
         <div class="properties-grid">
             <div class="property-card">
-                <div class="property-img">🏢</div>
+                <div class="property-img">
+                    <svg style="width:42px;height:42px;color:#34d399;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+                </div>
                 <div class="property-info">
-                    <h3>جناح فندقي فاخر - جدة</h3>
-                    <div class="location">📍 شارع الكورنيش، جدة</div>
-                    <div class="price">350 <span>ر.س / ليلة</span></div>
+                    <h3>تنسيق الحفلات والمناسبات</h3>
+                    <div class="location">تجهيز قاعات، غرف استقبال، وفعاليات خاصة</div>
+                    <div class="price">فواتير وعروض أسعار <span>· دفع وتقسيط فوري</span></div>
                 </div>
             </div>
             <div class="property-card">
-                <div class="property-img">🏨</div>
+                <div class="property-img">
+                    <svg style="width:42px;height:42px;color:#34d399;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                </div>
                 <div class="property-info">
-                    <h3>شقة مفروشة عصرية - الرياض</h3>
-                    <div class="location">📍 طريق الملك فهد، الرياض</div>
-                    <div class="price">5,000 <span>ر.س / شهرياً</span></div>
+                    <h3>التصوير الفوتوغرافي والفيديو</h3>
+                    <div class="location">جلسات تصوير مناسبات، منتجات، وباقات متكاملة</div>
+                    <div class="price">توثيق الجلسات والمواعيد <span>· تحصيل مباشر</span></div>
                 </div>
             </div>
             <div class="property-card">
-                <div class="property-img">🏘️</div>
+                <div class="property-img">
+                    <svg style="width:42px;height:42px;color:#34d399;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                </div>
                 <div class="property-info">
-                    <h3>استوديو تنفيذي - الدمام</h3>
-                    <div class="location">📍 شارع الملك سعود، الدمام</div>
-                    <div class="price">2,800 <span>ر.س / شهرياً</span></div>
+                    <h3>الأجنحة الفندقية والشاليهات والخدمات الحرة</h3>
+                    <div class="location">شقق مخدومة، شاليهات، ضيافة، وخدمات متنوعة</div>
+                    <div class="price">عقود إلكترونية وفواتير <span>· جميع مدن المملكة</span></div>
                 </div>
             </div>
         </div>

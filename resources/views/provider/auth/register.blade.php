@@ -4,8 +4,28 @@
     <div class="mb-5">
         <h2 class="text-lg sm:text-xl font-black text-slate-900">إنشاء حساب مقدم خدمة جديد</h2>
         <p class="text-xs sm:text-sm text-slate-500 mt-1">
-            اختر نوع خدمتك وأرفق الوثائق المطلوبة ليتم مراجعتها وتفعيل اشتراكك الشهري لإصدار الفواتير
+            سجّل نشاطك سواء كنت منسق مناسبات، مصوّراً، صاحب شقق وأجنحة فندقية، أو مقدّم خدمات حرة — وابدأ بإصدار فواتيرك الإلكترونية فوراً بعد الاعتماد.
         </p>
+
+        <!-- Multi-Sector Registration Benefits Strip -->
+        <div class="mt-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11.5px]">
+            <div class="rounded-xl bg-emerald-50/70 border border-emerald-200/80 px-3 py-2">
+                <div class="font-extrabold text-emerald-950">تنسيق الحفلات والمناسبات</div>
+                <div class="text-slate-600 mt-0.5">فواتير طلب منسق وإرفاق عروض الأسعار وتحصيل العربون والدفعات.</div>
+            </div>
+            <div class="rounded-xl bg-amber-50/70 border border-amber-200/80 px-3 py-2">
+                <div class="font-extrabold text-amber-950">التصوير الفوتوغرافي والفيديو</div>
+                <div class="text-slate-600 mt-0.5">توثيق باقات وجلسات التصوير ومواعيد الحضور مع دفع إلكتروني فوري.</div>
+            </div>
+            <div class="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2">
+                <div class="font-extrabold text-slate-900">الأجنحة الفندقية والشاليهات</div>
+                <div class="text-slate-600 mt-0.5">فواتير الحجوزات وعقود الإيجار الإلكترونية الموثّقة بالتوقيع الرقمي.</div>
+            </div>
+            <div class="rounded-xl bg-sky-50/70 border border-sky-200/80 px-3 py-2">
+                <div class="font-extrabold text-sky-950">دفع مرن + مواعيدي + محفظة</div>
+                <div class="text-slate-600 mt-0.5">Apple Pay ومدى وتابي وتمارا (4 دفعات) + تذكير تلقائي للمواعيد قبل 48 ساعة.</div>
+            </div>
+        </div>
     </div>
 
     <form method="POST" action="{{ route('provider.register.submit') }}" enctype="multipart/form-data" class="space-y-5">
@@ -92,7 +112,7 @@
                 </div>
 
                 <div>
-                    <label for="email" class="block text-xs font-bold text-slate-700 mb-1">البريد الإلكتروني (للدخول ورموز OTP) <span class="text-rose-500">*</span></label>
+                    <label for="email" class="block text-xs font-bold text-slate-700 mb-1">البريد الإلكتروني (للدخول واستعادة كلمة المرور) <span class="text-rose-500">*</span></label>
                     <input type="email" id="email" name="email" value="{{ old('email') }}" required class="p-input" placeholder="name@example.com" dir="ltr">
                     @error('email') <p class="text-rose-600 text-xs font-bold mt-1">{{ $message }}</p>@enderror
                 </div>

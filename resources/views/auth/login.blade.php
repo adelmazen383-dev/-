@@ -86,7 +86,7 @@
                 <span class="mr-2 text-xs sm:text-sm text-emerald-100 font-medium">تذكر تسجيل الدخول</span>
             </label>
             <a class="text-xs sm:text-sm text-emerald-300 hover:text-white transition font-medium" href="{{ route('provider.password.request') }}">
-                نسيت كلمة المرور؟ (OTP)
+                نسيت كلمة المرور؟
             </a>
         </div>
 
