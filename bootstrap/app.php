@@ -49,6 +49,18 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->render(function (\Illuminate\Session\TokenMismatchException $e, \Illuminate\Http\Request $request) {
+            if ($request->is('logout') || $request->is('provider/logout')) {
+                \Illuminate\Support\Facades\Auth::guard('web')->logout();
+                \Illuminate\Support\Facades\Auth::guard('provider')->logout();
+                if ($request->hasSession()) {
+                    $request->session()->invalidate();
+                    $request->session()->regenerateToken();
+                }
+
+                return redirect()->route('login')
+                    ->with('success', 'تم تسجيل الخروج بنجاح.');
+            }
+
             if ($request->is('provider/login') || $request->routeIs('provider.login*')) {
                 return redirect()->route('login')
                     ->withInput($request->except('password', '_token'))

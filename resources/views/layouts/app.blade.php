@@ -136,13 +136,13 @@
         }
 
         .sidebar-user {
-            padding: 10px 12px;
+            padding: 12px;
             border-top: 1px solid rgba(16, 185, 129, 0.2);
-            background: rgba(2, 44, 34, 0.4);
+            background: rgba(2, 44, 34, 0.45);
             display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
+            flex-direction: column;
+            align-items: stretch;
+            gap: 10px;
         }
 
         /* ===== Main Content ===== */
@@ -476,21 +476,22 @@
             </a>
         </nav>
 
-        <!-- User Info -->
+        <!-- User Info & Clear Full-Width Logout -->
         <div class="sidebar-user">
             <div class="flex items-center gap-2.5 overflow-hidden">
                 <div class="w-8 h-8 rounded-full bg-emerald-400 flex items-center justify-center text-emerald-950 font-bold text-xs shrink-0">
                     {{ mb_substr(Auth::user()?->name ?? 'م', 0, 1) }}
                 </div>
-                <div class="overflow-hidden">
+                <div class="overflow-hidden min-w-0 flex-1">
                     <p class="text-white text-xs font-bold leading-tight truncate">{{ Auth::user()?->name ?? 'مستخدم' }}</p>
-                    <p class="text-emerald-300/70 text-[11px] truncate">{{ Auth::user()?->email ?? '' }}</p>
+                    <p class="text-emerald-300/75 text-[11px] truncate" dir="ltr">{{ Auth::user()?->email ?? '' }}</p>
                 </div>
             </div>
-            <form method="POST" action="{{ route('logout') }}" class="shrink-0">
+            <form method="POST" action="{{ route('logout') }}">
                 @csrf
-                <button type="submit" class="text-emerald-300/70 hover:text-red-400 transition p-1" title="تسجيل الخروج">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                <button type="submit" class="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-rose-500/20 text-rose-100 hover:bg-rose-600 hover:text-white border border-rose-400/25 text-xs font-extrabold transition cursor-pointer">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                    <span>تسجيل الخروج</span>
                 </button>
             </form>
         </div>
@@ -509,8 +510,21 @@
                         <h1 class="text-sm sm:text-lg font-bold text-slate-800 truncate">{{ $header ?? 'لوحة التحكم' }}</h1>
                     </div>
                 </div>
-                <div class="flex items-center gap-2 shrink-0">
-                    <span class="text-xs text-slate-500 font-medium hidden sm:inline">{{ now()->locale('ar')->translatedFormat('l j F Y') }}</span>
+                <div class="flex items-center gap-2.5 shrink-0">
+                    <span class="text-xs text-slate-500 font-medium hidden md:inline">{{ now()->locale('ar')->translatedFormat('l j F Y') }}</span>
+                    <span class="hidden sm:inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold max-w-[140px] truncate">
+                        {{ Auth::user()?->name ?? 'مستخدم' }}
+                    </span>
+                    <form method="POST" action="{{ route('logout') }}" class="inline-flex">
+                        @csrf
+                        <button type="submit"
+                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 text-xs font-extrabold transition cursor-pointer"
+                                title="تسجيل الخروج">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                            <span class="hidden sm:inline">تسجيل الخروج</span>
+                            <span class="sm:hidden">خروج</span>
+                        </button>
+                    </form>
                 </div>
             </div>
         </header>
