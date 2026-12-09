@@ -44,6 +44,8 @@ class ServiceProvider extends Authenticatable
         'subscription_status',
         'subscription_starts_at',
         'subscription_ends_at',
+        'is_on_trial',
+        'trial_used_at',
         'wallet_balance',
         'total_earned',
         'total_settled',
@@ -64,6 +66,8 @@ class ServiceProvider extends Authenticatable
             'bank_owner_confirmed'   => 'boolean',
             'subscription_starts_at' => 'datetime',
             'subscription_ends_at'   => 'datetime',
+            'is_on_trial'            => 'boolean',
+            'trial_used_at'          => 'datetime',
             'last_login_at'          => 'datetime',
             'wallet_balance'         => 'decimal:2',
             'total_earned'           => 'decimal:2',
@@ -212,6 +216,21 @@ class ServiceProvider extends Authenticatable
             && $this->subscription_ends_at->isFuture();
     }
 
+    public function isOnFreeTrial(): bool
+    {
+        return $this->hasActiveSubscription() && (bool) $this->is_on_trial;
+    }
+
+    public function hasUsedFreeTrial(): bool
+    {
+        return $this->trial_used_at !== null;
+    }
+
+    public function isFreeTrialExpired(): bool
+    {
+        return (bool) $this->is_on_trial && $this->effectiveSubscriptionStatus() === 'expired';
+    }
+
     public function effectiveSubscriptionStatus(): string
     {
         if (!$this->is_active || $this->subscription_status === 'suspended') {
@@ -228,6 +247,14 @@ class ServiceProvider extends Authenticatable
 
     public function subscriptionStatusLabel(): string
     {
+        if ($this->isOnFreeTrial()) {
+            return 'فترة تجريبية مجانية';
+        }
+
+        if ($this->isFreeTrialExpired()) {
+            return 'انتهت الفترة التجريبية';
+        }
+
         return match ($this->effectiveSubscriptionStatus()) {
             'active'    => 'نشط',
             'expired'   => 'منتهي الاشتراك',

@@ -150,18 +150,18 @@
         <div class="space-y-5">
             <div class="p-card">
                 <h3 class="text-sm font-black text-slate-900 mb-3">حالة الاشتراك الشهري</h3>
-                <div class="p-3.5 rounded-xl {{ $provider->hasActiveSubscription() ? 'bg-emerald-50 border border-emerald-200' : 'bg-amber-50 border border-amber-200' }}">
-                    <div class="text-sm font-black {{ $provider->hasActiveSubscription() ? 'text-emerald-800' : 'text-amber-900' }}">
+                <div class="p-3.5 rounded-xl {{ $provider->isOnFreeTrial() ? 'bg-sky-50 border border-sky-200' : ($provider->hasActiveSubscription() ? 'bg-emerald-50 border border-emerald-200' : 'bg-amber-50 border border-amber-200') }}">
+                    <div class="text-sm font-black {{ $provider->isOnFreeTrial() ? 'text-sky-900' : ($provider->hasActiveSubscription() ? 'text-emerald-800' : 'text-amber-900') }}">
                         {{ $provider->subscriptionStatusLabel() }}
                     </div>
                     @if($provider->subscription_ends_at)
                         <div class="text-xs text-slate-700 mt-1">
-                            ينتهي في: <strong>{{ $provider->subscription_ends_at->format('Y-m-d') }}</strong>
+                            {{ $provider->isOnFreeTrial() ? 'تنتهي الفترة التجريبية في:' : 'ينتهي في:' }} <strong>{{ $provider->subscription_ends_at->format('Y-m-d') }}</strong>
                         </div>
                     @endif
                     <a href="{{ route('provider.subscription') }}"
-                       class="mt-3 block text-center py-2 px-3 rounded-lg bg-[#141311] text-[#e5cfa0] text-xs font-extrabold">
-                        {{ $provider->hasActiveSubscription() ? 'عرض الباقات وتجديد الاشتراك' : 'عرض الأسعار والتواصل للاشتراك' }}
+                       class="mt-3 block text-center py-2 px-3 rounded-lg bg-[#064e3b] hover:bg-emerald-800 text-white text-xs font-extrabold transition">
+                        {{ $provider->isOnFreeTrial() ? 'اشترك الآن لتمديد حسابك بعد التجربة' : ($provider->hasActiveSubscription() ? 'عرض الباقات وتجديد الاشتراك' : 'عرض الباقات والاشتراك الآن') }}
                     </a>
                 </div>
 
@@ -191,6 +191,26 @@
                         تسجيل الخروج الآن
                     </button>
                 </form>
+            </div>
+
+            <!-- Support, Legal & Permanent Account Deletion Card (Parity with Mobile App) -->
+            <div class="p-card">
+                <h3 class="text-sm font-black text-slate-900 mb-2">الدعم والسياسات وحذف الحساب</h3>
+                <p class="text-xs text-slate-500 mb-3">روابط سريعة للدعم الفني والسياسات القانونية وطلب حذف الحساب نهائياً.</p>
+                <div class="space-y-2 text-xs font-extrabold">
+                    <a href="{{ route('support') }}" class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 transition">
+                        <span>مركز الدعم والمساعدة</span>
+                        <span class="text-slate-400">←</span>
+                    </a>
+                    <a href="{{ route('privacy') }}" class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 transition">
+                        <span>سياسة الخصوصية والشروط</span>
+                        <span class="text-slate-400">←</span>
+                    </a>
+                    <a href="{{ route('account.delete.show') }}" class="flex items-center justify-between p-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 transition">
+                        <span>طلب حذف الحساب نهائياً</span>
+                        <span>←</span>
+                    </a>
+                </div>
             </div>
         </div>
     </div>

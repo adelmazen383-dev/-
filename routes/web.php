@@ -31,6 +31,24 @@ Route::get('/refund-policy', function () {
     return view('public.refund-policy');
 })->name('refund-policy');
 
+// Google Play Data Safety mandatory public Web Account Deletion URL (`https://thiqa.me/delete-account`)
+Route::get('/delete-account', [\App\Http\Controllers\PublicAccountDeletionController::class, 'show'])
+    ->name('account.delete.show');
+Route::post('/delete-account', [\App\Http\Controllers\PublicAccountDeletionController::class, 'destroy'])
+    ->middleware('throttle:5,10')
+    ->name('account.delete.destroy');
+
+// Apple App Store & Google Play mandatory public Support URL (`https://thiqa.me/support`)
+Route::get('/support', function () {
+    return view('public.support');
+})->name('support');
+
+// iOS Universal Links & Android App Links domain verification endpoints (exact JSON, zero redirect)
+Route::get('/.well-known/apple-app-site-association', [\App\Http\Controllers\MobileStoreWellKnownController::class, 'appleAppSiteAssociation'])
+    ->name('well-known.apple');
+Route::get('/.well-known/assetlinks.json', [\App\Http\Controllers\MobileStoreWellKnownController::class, 'androidAssetLinks'])
+    ->name('well-known.android');
+
 // ─── Public Routes (with Rate Limiting) ────────────────────
 
 Route::middleware('throttle:30,1')->group(function () {

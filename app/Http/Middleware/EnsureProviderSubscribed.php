@@ -23,7 +23,7 @@ class EnsureProviderSubscribed
             } elseif ($provider->hasActiveSubscription()) {
                 $message = 'اشتراكك مفعّل بنجاح، ولكن حسابك لا يزال بانتظار اعتماد وتفعيل الإدارة بعد مراجعة الوثائق. لا يمكنك إصدار الفواتير أو العقود قبل موافقة الإدارة على الحساب.';
             } else {
-                $message = 'حسابك بانتظار اعتماد وتفعيل الإدارة بعد مراجعة الوثائق. لا يمكنك إصدار الفواتير أو العقود قبل موافقة الإدارة وتفعيل الاشتراك.';
+                $message = 'حسابك بانتظار اعتماد وتفعيل الإدارة بعد مراجعة الوثائق. فور اعتماد حسابك سيبدأ شهرك التجريبي المجاني تلقائياً وتُفتح لك الفواتير والعقود.';
             }
 
             if ($request->expectsJson()) {
@@ -33,14 +33,18 @@ class EnsureProviderSubscribed
             return redirect()->route('provider.dashboard')->with('error', $message);
         }
 
-        // 2. Active Paid Subscription Gate
+        // 2. Active Subscription / Free Trial Gate
         if (! $provider->hasActiveSubscription()) {
             $status = $provider->effectiveSubscriptionStatus();
-            $message = match ($status) {
-                'expired'   => 'انتهت مدة اشتراكك الشهري. يُرجى تجديد الاشتراك مباشرة من صفحة الباقات لفتح إصدار الفواتير والعقود.',
-                'suspended' => 'تم إيقاف اشتراكك مؤقتاً من قبل الإدارة.',
-                default     => 'يجب الاشتراك أولاً لتتمكن من إصدار الفواتير أو العقود. يمكنك الاشتراك مباشرة من صفحة الباقات.',
-            };
+            if ($provider->isFreeTrialExpired()) {
+                $message = 'انتهت فترتك التجريبية المجانية (الشهر الأول). يُرجى اختيار باقة والاشتراك الآن من صفحة الباقات لمتابعة إصدار الفواتير والعقود.';
+            } else {
+                $message = match ($status) {
+                    'expired'   => 'انتهت مدة اشتراكك الشهري. يُرجى تجديد الاشتراك مباشرة من صفحة الباقات لفتح إصدار الفواتير والعقود.',
+                    'suspended' => 'تم إيقاف اشتراكك مؤقتاً من قبل الإدارة.',
+                    default     => 'يجب الاشتراك أولاً لتتمكن من إصدار الفواتير أو العقود. يمكنك الاشتراك مباشرة من صفحة الباقات.',
+                };
+            }
 
             if ($request->expectsJson()) {
                 return response()->json(['error' => $message], 403);

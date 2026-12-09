@@ -4,14 +4,17 @@ namespace App\Http\Controllers\Provider;
 
 use App\Http\Controllers\Controller;
 use App\Models\ProviderInvoice;
+use App\Services\MobilePushNotificationService;
 use App\Services\ProviderDocumentService;
 use App\Services\ProviderPaymentService;
 use Illuminate\Http\Request;
 
 class PublicPaymentController extends Controller
 {
-    public function __construct(private ProviderPaymentService $paymentService)
-    {
+    public function __construct(
+        private ProviderPaymentService $paymentService,
+        private MobilePushNotificationService $pushService
+    ) {
     }
 
     /**
@@ -104,7 +107,8 @@ class PublicPaymentController extends Controller
         if ($status === 'success' && $invoice->telr_order_ref) {
             $check = $this->paymentService->checkTelrOrder($invoice->telr_order_ref);
             if ($check['success'] && ($check['code'] ?? 0) === 3) {
-                $this->paymentService->markPaidAndCreditWallet($invoice);
+                $updated = $this->paymentService->markPaidAndCreditWallet($invoice);
+                $this->pushService->notifyInvoicePaid($updated);
                 return redirect()->route('provider-pay.show', $invoice->public_token)
                     ->with('success', 'تم تأكيد سداد الفاتورة بنجاح! شكراً لك.');
             }
@@ -153,10 +157,11 @@ class PublicPaymentController extends Controller
         $res = $this->paymentService->verifyTamaraOrder($invoice, is_string($orderId) ? $orderId : null);
 
         if (!empty($res['paid'])) {
-            $this->paymentService->markPaidAndCreditWallet($invoice, 'tamara', null, [
+            $updated = $this->paymentService->markPaidAndCreditWallet($invoice, 'tamara', null, [
                 'tamara_order_id' =>$res['order_id'] ?? $invoice->tamara_order_id,
                 'tamara_status' =>$res['status'] ?? 'authorised',
             ]);
+            $this->pushService->notifyInvoicePaid($updated);
 
             return redirect()->route('provider-pay.show', $invoice->public_token)
                 ->with('success', 'تم إتمام الدفع بالتقسيط عبر تمارا بنجاح!');
@@ -206,10 +211,11 @@ class PublicPaymentController extends Controller
             if (!$invoice->isPaid()) {
                 $res = $this->paymentService->verifyTamaraOrder($invoice, is_string($orderId) ? $orderId : null);
                 if (!empty($res['paid'])) {
-                    $this->paymentService->markPaidAndCreditWallet($invoice, 'tamara', null, [
+                    $updated = $this->paymentService->markPaidAndCreditWallet($invoice, 'tamara', null, [
                         'tamara_order_id' =>$res['order_id'] ?? $invoice->tamara_order_id,
                         'tamara_status' =>$res['status'] ?? 'authorised',
                     ]);
+                    $this->pushService->notifyInvoicePaid($updated);
                 }
             }
         } elseif (in_array($eventType, ['order_declined', 'order_canceled', 'order_expired'], true)) {

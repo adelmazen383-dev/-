@@ -19,6 +19,7 @@
                 </select>
                 <select name="sub_status" class="form-input">
                     <option value="">كل حالات الاشتراك</option>
+                    <option value="trial" {{ request('sub_status') === 'trial' ? 'selected' : '' }}>فترة تجريبية مجانية</option>
                     <option value="active" {{ request('sub_status') === 'active' ? 'selected' : '' }}>نشط</option>
                     <option value="inactive" {{ request('sub_status') === 'inactive' ? 'selected' : '' }}>غير مشترك (جديد)</option>
                     <option value="expired" {{ request('sub_status') === 'expired' ? 'selected' : '' }}>منتهي الاشتراك</option>
@@ -79,7 +80,7 @@
                                             {{ $p->approvalStatusLabel() }}
                                         </span>
                                         <div class="mt-1">
-                                            <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold {{ $p->hasActiveSubscription() ? 'bg-emerald-50 text-emerald-800' : ($p->effectiveSubscriptionStatus() === 'expired' ? 'bg-rose-50 text-rose-800' : 'bg-slate-100 text-slate-600') }}">
+                                            <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold {{ $p->isOnFreeTrial() ? 'bg-sky-50 text-sky-800' : ($p->hasActiveSubscription() ? 'bg-emerald-50 text-emerald-800' : ($p->effectiveSubscriptionStatus() === 'expired' ? 'bg-rose-50 text-rose-800' : 'bg-slate-100 text-slate-600')) }}">
                                                 الاشتراك: {{ $p->subscriptionStatusLabel() }}
                                             </span>
                                         </div>

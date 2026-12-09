@@ -1,0 +1,60 @@
+name: Thiqa Mobile — Build Apple iOS & Google Play Android
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Build target (all = iOS IPA + Android AAB, android-apk = Testing APK, android-aab = Google Play AAB, ios = Apple App Store IPA)'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - android-apk
+          - android-aab
+          - ios
+
+jobs:
+  preflight_and_eas_build:
+    name: Preflight & EAS Cloud Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install mobile dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Run Apple + Google Play Release Preflight
+        run: npm run release:check
+
+      - name: Setup Expo & EAS CLI
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Build Android Testing APK
+        if: ${{ inputs.target == 'android-apk' }}
+        run: eas build --platform android --profile preview-apk --non-interactive --no-wait
+
+      - name: Build Google Play Production AAB
+        if: ${{ inputs.target == 'android-aab' }}
+        run: eas build --platform android --profile production --non-interactive --no-wait
+
+      - name: Build Apple App Store Production IPA
+        if: ${{ inputs.target == 'ios' }}
+        run: eas build --platform ios --profile production --non-interactive --no-wait
+
+      - name: Build Both Stores (Apple IPA + Google Play AAB)
+        if: ${{ inputs.target == 'all' }}
+        run: eas build --platform all --profile production --non-interactive --no-wait

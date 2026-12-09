@@ -1,0 +1,22 @@
+# Thiqa Mobile Application — Phased Implementation Plan (`IMPLEMENTATION_PLAN.md`)
+
+## Execution Roadmap
+
+| Phase | Milestone | Key Deliverables | Verification Gate |
+| :--- | :--- | :--- | :--- |
+| **Phase 1** | **Project Audit & Architecture** | `PROJECT_AUDIT.md`, `FEATURE_INVENTORY.md`, `DATABASE_PROTECTION.md`, `MOBILE_ARCHITECTURE.md`, `IMPLEMENTATION_PLAN.md` | Complete inventory verified against live source code |
+| **Phase 2** | **Additive DB & Laravel Mobile API v1** | 2 additive migrations (`mobile_api_tokens`, `mobile_device_tokens`), `MobileApiToken` & `MobileDeviceToken` models, `AuthenticateMobileToken` & role/subscription middleware, `MobilePushNotificationService`, complete `/api/v1/*` controllers (Auth, Provider, Admin/Staff, Public, Devices) | Zero existing tables altered; `routes/api.php` wired cleanly in `bootstrap/app.php` |
+| **Phase 3** | **Backend API Automated Verification** | `tests/Feature/MobileApiV1Test.php` covering Unified Login, Provider KYC Registration, Forgot/Reset Password + instant token revocation, Provider Invoices/Wallet/Appointments/Contracts/Subscription, Admin KYC Approval & Wallet Settlement, Public Verify/Pay/Sign, Cross-tenant IDOR, Rate Limits | 100% pass on all new Mobile API tests + all 46 existing Thiqa custom tests pass with zero regressions |
+| **Phase 4** | **Expo React Native Foundation & Design System** | `mobile/` workspace initialized with Expo + TypeScript strict + Expo Router, Cairo RTL fonts, Thiqa Deep Emerald & Luxury Gold theme, branded app icons & splash screen from `public/images/`, Axios API client + SecureStore + AuthContext + Biometric Lock + Push Hook + NetInfo Offline Banner | `tsc --noEmit` passes with zero errors |
+| **Phase 5** | **Complete Feature Migration (Mobile UI)** | All Public screens (Welcome, Login, Multi-step KYC Register, Forgot/Reset Password, Contract Verify + QR Scanner, Public Pay & Booking Card via `expo-web-browser`, Native Signature Pad, Legal), all Provider screens (Dashboard, Invoices 4-template wizard & luxury preview, Wallet, Appointments CRUD, Serviced Suites Contracts, Store-compliant Subscription, Profile & KYC Viewer), and Admin/Staff workspace (Executive Dashboard, Core Invoices/Contracts/Clients, Provider KYC Approval & Wallet Settlement, Payment Fee Settings) | 100% feature parity checklist verified against `FEATURE_INVENTORY.md` |
+| **Phase 6** | **Mobile Testing, Quality & Bundle Verification** | Jest automated tests (theme, formatting, API client, auth token lifecycle, components), TypeScript check, Expo config validation (`expo config`), Metro production bundle export for Android & iOS, security scan confirming zero secrets in `mobile/` | All Jest tests pass; Android & iOS production JS bundles compile cleanly |
+| **Phase 7** | **Build Config, Store Readiness & Final Reports** | `eas.json` (APK preview, AAB Play Store, IPA TestFlight/App Store), native Android/iOS config verification, `TESTING_REPORT.md`, `SECURITY_REPORT.md`, `DEPLOYMENT_GUIDE.md`, `FINAL_REPORT.md` | All deliverables complete; any manual store account/signing steps clearly documented |
+
+---
+
+## Key Architectural Safeguards
+
+1. **Zero Web Disruption**: Existing web controllers, Blade views, and routes (`routes/web.php`, `routes/auth.php`, `routes/service-providers.php`) remain 100% intact. Mobile API controllers reuse the exact existing domain services (`ProviderPaymentService`, `ProviderWalletService`, `ProviderContractService`, `ProviderDocumentService`, `ProviderSubscriptionService`, `ProviderSubscriptionPaymentService`, `ProviderSubscriptionConfigService`, `ContractService`, `TelrService`, `TamaraService`, `SecurePasswordResetService`).
+2. **Idempotent Additive Migrations**: Only `mobile_api_tokens` and `mobile_device_tokens` are added; guarded with `Schema::hasTable()`.
+3. **Store Policy Safe by Default**: Customer invoice payments (real-world services) execute via Telr/Tamara in `expo-web-browser` (100% compliant); provider digital subscription checkout defaults to B2B companion status/sync view (`EXPO_PUBLIC_ALLOW_EXTERNAL_SUB_CHECKOUT=false`) to guarantee Google Play & Apple App Store compliance.
+4. **Honest Reporting**: Only features verified via real test/build commands will be marked passing; any manual requirements (Apple Developer / Google Play Console signing keys, Expo EAS account login, FCM/APNs credentials) will be documented transparently as deployment prerequisites.

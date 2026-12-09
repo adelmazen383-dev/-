@@ -247,6 +247,10 @@
                     <span class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold">
                         {{ $authProvider?->approvalStatusLabel() }}
                     </span>
+                @elseif($authProvider?->isOnFreeTrial())
+                    <a href="{{ route('provider.subscription') }}" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-800 text-xs font-bold transition">
+                        فترة تجريبية مجانية ({{ $authProvider->subscriptionDaysRemaining() }} يوم)
+                    </a>
                 @elseif($isSubscribed)
                     <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">
                         اشتراك نشط ({{ $authProvider->subscriptionDaysRemaining() }} يوم)

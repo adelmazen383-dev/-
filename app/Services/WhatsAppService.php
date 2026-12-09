@@ -12,8 +12,8 @@ class WhatsAppService
     public function __construct()
     {
         // WhatsApp Cloud API details
-        $this->apiUrl = env('WHATSAPP_API_URL', 'https://graph.facebook.com/v17.0/YOUR_PHONE_NUMBER_ID/messages');
-        $this->token = env('WHATSAPP_TOKEN');
+        $this->apiUrl = (string) config('services.whatsapp.api_url', '');
+        $this->token  = config('services.whatsapp.token');
     }
 
     public function sendContractLink(string $phone, string $contractNumber, string $link)

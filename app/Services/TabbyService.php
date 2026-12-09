@@ -15,9 +15,9 @@ class TabbyService
 
     public function __construct()
     {
-        $this->publicKey    = (string) config('services.tabby.public_key', env('TABBY_PUBLIC_KEY', 'pk_test_01a1b9a8-0a43-a60d-3dfe-7d1a7faae77b'));
-        $this->secretKey   = (string) config('services.tabby.secret_key', env('TABBY_SECRET_KEY', 'sk_test_01a1b9a8-0a43-a60d-3dfe-7d1a8fa5a4d7'));
-        $this->merchantCode = (string) config('services.tabby.merchant_code', env('TABBY_MERCHANT_CODE', 'Qas12'));
+        $this->publicKey    = (string) config('services.tabby.public_key', '');
+        $this->secretKey    = (string) config('services.tabby.secret_key', '');
+        $this->merchantCode = (string) config('services.tabby.merchant_code', '');
         $this->apiUrl       = rtrim((string) config('services.tabby.api_url', 'https://api.tabby.ai/api/v2'), '/');
     }
 

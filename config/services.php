@@ -42,13 +42,33 @@ return [
     ],
 
     // Tabby is activated on Telr Store 36090 and routed through the Telr gateway.
-    // No separate Tabby API credentials are needed.
+    // Direct Tabby API credentials remain optional and strictly env-configured.
+    'tabby' => [
+        'public_key'    => env('TABBY_PUBLIC_KEY', ''),
+        'secret_key'    => env('TABBY_SECRET_KEY', ''),
+        'merchant_code' => env('TABBY_MERCHANT_CODE', ''),
+        'api_url'       => env('TABBY_API_URL', 'https://api.tabby.ai/api/v2'),
+    ],
 
     'tamara' => [
         'api_token'          => env('TAMARA_API_TOKEN', ''),
         'public_key'         => env('TAMARA_PUBLIC_KEY', ''),
         'notification_token' => env('TAMARA_NOTIFICATION_TOKEN', ''),
         'api_url'            => env('TAMARA_API_URL', 'https://api.tamara.co'),
+    ],
+
+    'expo' => [
+        'access_token' => env('EXPO_PUSH_ACCESS_TOKEN', ''),
+    ],
+
+    'whatsapp' => [
+        'api_url' => env('WHATSAPP_API_URL', ''),
+        'token'   => env('WHATSAPP_TOKEN', ''),
+    ],
+
+    'mobile' => [
+        'apple_team_id'           => env('APPLE_TEAM_ID', ''),
+        'android_app_link_sha256' => env('ANDROID_APP_LINK_SHA256', ''),
     ],
 
 ];

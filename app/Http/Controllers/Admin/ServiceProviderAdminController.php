@@ -9,6 +9,7 @@ use App\Models\ProviderSubscriptionOrder;
 use App\Models\ProviderWalletTransaction;
 use App\Models\ServiceProvider;
 use App\Services\MailConfigService;
+use App\Services\MobilePushNotificationService;
 use App\Services\ProviderDocumentService;
 use App\Services\ProviderPaymentService;
 use App\Services\ProviderSubscriptionConfigService;
@@ -27,7 +28,8 @@ class ServiceProviderAdminController extends Controller
         private ProviderSubscriptionService $subscriptionService,
         private ProviderSubscriptionPaymentService $subPaymentService,
         private ProviderWalletService $walletService,
-        private ProviderPaymentService $paymentService
+        private ProviderPaymentService $paymentService,
+        private MobilePushNotificationService $pushService
     ) {
     }
 
@@ -172,6 +174,10 @@ class ServiceProviderAdminController extends Controller
                 'active' =>$query->where('is_active', true)
                     ->where('subscription_status', 'active')
                     ->where('subscription_ends_at', '>', now()),
+                'trial' =>$query->where('is_active', true)
+                    ->where('subscription_status', 'active')
+                    ->where('is_on_trial', true)
+                    ->where('subscription_ends_at', '>', now()),
                 'expired' =>$query->whereNotNull('subscription_ends_at')
                     ->where('subscription_ends_at', '<=', now()),
                 'inactive' =>$query->where('subscription_status', 'inactive'),
@@ -223,9 +229,19 @@ class ServiceProviderAdminController extends Controller
             'rejection_reason' => null,
         ]);
 
-        $extra = $provider->hasActiveSubscription()
-            ? ' وبما أن اشتراكه مفعّل مسبقاً، أصبح بإمكانه إصدار الفواتير والعقود فوراً.'
-            : ' ويمكنه الآن الاشتراك مباشرة من حسابه لبدء إصدار الفواتير والعقود.';
+        $trial = $this->subscriptionService->activateFreeTrial($provider, (int) Auth::id());
+        $provider->refresh();
+
+        \Illuminate\Support\Facades\Cache::forget('admin.pending_accounts_count');
+        \Illuminate\Support\Facades\Cache::forget('admin.providers.dashboard_metrics');
+
+        $this->pushService->notifyAccountApproved($provider, $trial !== null);
+
+        $extra = $trial
+            ? ' وتم تفعيل الشهر الأول المجاني التجريبي تلقائياً حتى تاريخ ' . $trial->ends_at->format('Y-m-d') . '، وبعدها يلزم الاشتراك الشهري.'
+            : ($provider->hasActiveSubscription()
+                ? ' وبما أن اشتراكه مفعّل مسبقاً، أصبح بإمكانه إصدار الفواتير والعقود فوراً.'
+                : ' ويمكنه الآن الاشتراك مباشرة من حسابه لبدء إصدار الفواتير والعقود.');
 
         return back()->with('success', 'تم اعتماد وتفعيل حساب ' . $provider->business_name . ' بنجاح.' . $extra);
     }
@@ -236,13 +252,19 @@ class ServiceProviderAdminController extends Controller
     public function rejectAccount(Request $request, ServiceProvider $provider)
     {
         $reason = trim((string) $request->input('rejection_reason', ''));
+        $finalReason = $reason !== '' ? $reason : 'البيانات أو الوثائق المرفوعة غير مكتملة.';
 
         $provider->update([
             'approval_status'  => 'rejected',
             'approved_by'      => (int) Auth::id(),
             'approved_at'      => now(),
-            'rejection_reason' => $reason !== '' ? $reason : 'البيانات أو الوثائق المرفوعة غير مكتملة.',
+            'rejection_reason' => $finalReason,
         ]);
+
+        \Illuminate\Support\Facades\Cache::forget('admin.pending_accounts_count');
+        \Illuminate\Support\Facades\Cache::forget('admin.providers.dashboard_metrics');
+
+        $this->pushService->notifyAccountRejected($provider->fresh(), $finalReason);
 
         return back()->with('success', 'تم رفض اعتماد حساب ' . $provider->business_name . ' ولن يتمكن من إصدار الفواتير أو العقود.');
     }
@@ -478,6 +500,12 @@ class ServiceProviderAdminController extends Controller
             return back()->with('error', $res['error']);
         }
 
+        $this->pushService->notifyWalletSettled(
+            $provider->fresh(),
+            (float) $res['amount'],
+            $res['transaction']->reference ?? ($validated['reference'] ?? null)
+        );
+
         return back()->with('success', 'تم تسجيل تحويل مبلغ ' . number_format($res['amount'], 2) . ' ر.س إلى ' . $provider->business_name . '. الرصيد المتبقي في المحفظة: ' . number_format($res['balance_after'], 2) . ' ر.س.');
     }
 
@@ -548,9 +576,10 @@ class ServiceProviderAdminController extends Controller
         if ($invoice->payment_method === 'tamara' && $invoice->tamara_order_id) {
             $res = $this->paymentService->verifyTamaraOrder($invoice);
             if (!empty($res['paid'])) {
-                $this->paymentService->markPaidAndCreditWallet($invoice, 'tamara', (int) Auth::id(), [
+                $updated = $this->paymentService->markPaidAndCreditWallet($invoice, 'tamara', (int) Auth::id(), [
                     'tamara_status' =>$res['status'] ?? 'authorised',
                 ]);
+                $this->pushService->notifyInvoicePaid($updated);
                 return back()->with('success', 'تم التحقق من الدفع لدى تمارا وتمت إضافة الرصيد إلى محفظة مقدم الخدمة.');
             }
             return back()->with('error', 'لم يتم تأكيد الدفع لدى تمارا بعد. الحالة: ' . ($res['status'] ?? 'غير معروف'));
@@ -559,7 +588,8 @@ class ServiceProviderAdminController extends Controller
         if ($invoice->telr_order_ref) {
             $res = $this->paymentService->checkTelrOrder($invoice->telr_order_ref);
             if ($res['success'] && ($res['code'] ?? 0) === 3) {
-                $this->paymentService->markPaidAndCreditWallet($invoice, null, (int) Auth::id());
+                $updated = $this->paymentService->markPaidAndCreditWallet($invoice, null, (int) Auth::id());
+                $this->pushService->notifyInvoicePaid($updated);
                 return back()->with('success', 'تم التحقق من الدفع عبر البوابة وتمت إضافة الرصيد إلى محفظة مقدم الخدمة.');
             }
             return back()->with('error', 'العملية غير مدفوعة بعد لدى البوابة (' . ($res['message'] ?? 'بانتظار الدفع') . ').');
@@ -578,7 +608,8 @@ class ServiceProviderAdminController extends Controller
         }
 
         $method = $request->input('payment_method', $invoice->payment_method ?: 'standard');
-        $this->paymentService->markPaidAndCreditWallet($invoice, $method, (int) Auth::id());
+        $updated = $this->paymentService->markPaidAndCreditWallet($invoice, $method, (int) Auth::id());
+        $this->pushService->notifyInvoicePaid($updated);
 
         return back()->with('success', 'تم تأكيد سداد الفاتورة رقم ' . $invoice->invoice_number . ' وإضافة مبلغ ' . number_format((float) $invoice->amount, 2) . ' ر.س إلى محفظة ' . $invoice->provider->business_name . '.');
     }

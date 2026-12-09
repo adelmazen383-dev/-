@@ -63,8 +63,8 @@
                                             مشترك ومدفوع{{ $lastPaid ? ' (' . number_format((float) $lastPaid->amount, 2) . ' ر.س)' : '' }}
                                         </span>
                                     @else
-                                        <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[11px] font-bold">
-                                            لم يشترك بعد
+                                        <span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-900 text-[11px] font-bold">
+                                            مؤهل للشهر الأول مجاناً عند الاعتماد
                                         </span>
                                     @endif
                                 </div>
@@ -237,7 +237,7 @@
                                         <div class="text-[11px] text-slate-500 truncate">{{ $p->service_type_label }} · <span dir="ltr">{{ $p->phone }}</span></div>
                                     </div>
                                 </div>
-                                <span class="px-2.5 py-0.5 rounded-full text-[10.5px] font-bold shrink-0 {{ $p->hasActiveSubscription() ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200' }}">
+                                <span class="px-2.5 py-0.5 rounded-full text-[10.5px] font-bold shrink-0 {{ $p->isOnFreeTrial() ? 'bg-sky-50 text-sky-800 border border-sky-200' : ($p->hasActiveSubscription() ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200') }}">
                                     {{ $p->subscriptionStatusLabel() }}
                                 </span>
                             </a>

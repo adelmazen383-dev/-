@@ -5,10 +5,14 @@ namespace Tests\Feature;
 use App\Mail\ProviderPasswordResetOtpMail;
 use App\Models\ProviderInvoice;
 use App\Models\ProviderPasswordOtp;
+use App\Models\ProviderSubscription;
 use App\Models\ServiceProvider;
+use App\Services\MobilePushNotificationService;
+use App\Services\ProviderSubscriptionService;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
@@ -67,7 +71,7 @@ class ServiceProviderPortalTest extends TestCase
 
     public function test_serviced_suites_registration_enforces_id_front_back_tourism_license_and_bank_confirmation(): void
     {
-        // Missing back ID, tourism license, and bank confirmation -> validation fails
+        // Missing back ID, tourism license, commercial_doc, national_id_number, commercial_register, legal_accepted, and bank confirmation -> validation fails
         $this->post(route('provider.register.submit'), [
             'name'                  => 'خالد الحربي',
             'business_name'         => 'أجنحة النخبة',
@@ -82,7 +86,15 @@ class ServiceProviderPortalTest extends TestCase
             'password'              => 'Secret123!',
             'password_confirmation' => 'Secret123!',
             'national_id_front'     => UploadedFile::fake()->image('id_front.jpg'),
-        ])->assertSessionHasErrors(['national_id_back', 'tourism_license', 'bank_owner_confirmed']);
+        ])->assertSessionHasErrors([
+            'national_id_number',
+            'commercial_register',
+            'national_id_back',
+            'tourism_license',
+            'commercial_doc',
+            'bank_owner_confirmed',
+            'legal_accepted',
+        ]);
 
         // Complete valid submission succeeds and stores private files
         $this->post(route('provider.register.submit'), [
@@ -90,6 +102,8 @@ class ServiceProviderPortalTest extends TestCase
             'business_name'         => 'أجنحة النخبة',
             'email'                 => 'suites@example.com',
             'phone'                 => '0559998881',
+            'national_id_number'    => '1012345678',
+            'commercial_register'   => '1010998877',
             'service_type'          => 'serviced_suites',
             'property_kind'         => 'فيلا',
             'service_description'   => 'فلل وأجنحة فندقية مخدومة فاخرة بالرياض',
@@ -97,27 +111,33 @@ class ServiceProviderPortalTest extends TestCase
             'bank_account_name'     => 'خالد الحربي',
             'iban'                  => 'SA0380000000608010167519',
             'bank_owner_confirmed'  => '1',
+            'legal_accepted'        => '1',
             'password'              => 'Secret123!',
             'password_confirmation' => 'Secret123!',
             'national_id_front'     => UploadedFile::fake()->image('id_front.jpg'),
             'national_id_back'      => UploadedFile::fake()->image('id_back.jpg'),
             'tourism_license'       => UploadedFile::fake()->createWithContent('tourism.pdf', "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF"),
+            'commercial_doc'        => UploadedFile::fake()->createWithContent('cr.pdf', "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF"),
         ])->assertRedirect(route('provider.dashboard'));
 
         $provider = ServiceProvider::where('email', 'suites@example.com')->firstOrFail();
         $this->assertTrue($provider->bank_owner_confirmed);
         $this->assertSame('فيلا', $provider->property_kind);
+        $this->assertSame('1012345678', $provider->national_id_number);
+        $this->assertSame('1010998877', $provider->commercial_register);
         $this->assertNotNull($provider->national_id_front_path);
         $this->assertNotNull($provider->national_id_back_path);
         $this->assertNotNull($provider->tourism_license_path);
+        $this->assertNotNull($provider->commercial_doc_path);
         Storage::disk('local')->assertExists($provider->national_id_front_path);
         Storage::disk('local')->assertExists($provider->national_id_back_path);
         Storage::disk('local')->assertExists($provider->tourism_license_path);
+        Storage::disk('local')->assertExists($provider->commercial_doc_path);
     }
 
     public function test_coordination_and_photography_registration_enforce_their_specific_documents(): void
     {
-        // Coordination requires commercial/freelance doc
+        // Coordination requires commercial/freelance doc, national ID, CR number, and legal acceptance
         $this->post(route('provider.register.submit'), [
             'name'                  => 'ريم الشمري',
             'business_name'         => 'تنظيم ريم',
@@ -131,7 +151,7 @@ class ServiceProviderPortalTest extends TestCase
             'password'              => 'Secret123!',
             'password_confirmation' => 'Secret123!',
             'national_id_front'     => UploadedFile::fake()->image('id.jpg'),
-        ])->assertSessionHasErrors(['commercial_doc']);
+        ])->assertSessionHasErrors(['commercial_doc', 'national_id_number', 'commercial_register', 'legal_accepted']);
 
         // Photography requires BOTH photography_license and commercial_doc
         $this->post(route('provider.register.submit'), [
@@ -139,15 +159,18 @@ class ServiceProviderPortalTest extends TestCase
             'business_name'         => 'عدسة عمر',
             'email'                 => 'photo@example.com',
             'phone'                 => '0551112224',
+            'national_id_number'    => '1098765432',
+            'commercial_register'   => 'FL-44556677',
             'service_type'          => 'photography',
             'service_description'   => 'تصوير فوتوغرافي وفيديو للمناسبات والمنتجات',
             'bank_name'             => 'الإنماء',
             'bank_account_name'     => 'عمر القحطاني',
             'iban'                  => 'SA0380000000608010167519',
+            'legal_accepted'        => '1',
             'password'              => 'Secret123!',
             'password_confirmation' => 'Secret123!',
             'national_id_front'     => UploadedFile::fake()->image('id.jpg'),
-            'commercial_doc'        => UploadedFile::fake()->create('freelance.pdf', 80, 'application/pdf'),
+            'commercial_doc'        => UploadedFile::fake()->createWithContent('freelance.pdf', "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF"),
         ])->assertSessionHasErrors(['photography_license']);
 
         // Valid photography registration succeeds
@@ -156,11 +179,14 @@ class ServiceProviderPortalTest extends TestCase
             'business_name'         => 'عدسة عمر',
             'email'                 => 'photo@example.com',
             'phone'                 => '0551112224',
+            'national_id_number'    => '1098765432',
+            'commercial_register'   => 'FL-44556677',
             'service_type'          => 'photography',
             'service_description'   => 'تصوير فوتوغرافي وفيديو للمناسبات والمنتجات',
             'bank_name'             => 'الإنماء',
             'bank_account_name'     => 'عمر القحطاني',
             'iban'                  => 'SA0380000000608010167519',
+            'legal_accepted'        => '1',
             'password'              => 'Secret123!',
             'password_confirmation' => 'Secret123!',
             'national_id_front'     => UploadedFile::fake()->image('id.jpg'),
@@ -569,6 +595,8 @@ class ServiceProviderPortalTest extends TestCase
             'business_name'         => 'أجنحة نواف',
             'email'                 => 'pdf-img@example.com',
             'phone'                 => '0557770001',
+            'national_id_number'    => '1055667788',
+            'commercial_register'   => '4030112233',
             'service_type'          => 'serviced_suites',
             'property_kind'         => 'جناح فندقي',
             'service_description'   => 'أجنحة فندقية مخدومة بالكامل في جدة',
@@ -576,11 +604,13 @@ class ServiceProviderPortalTest extends TestCase
             'bank_account_name'     => 'نواف العتيبي',
             'iban'                  => 'SA0380000000608010167519',
             'bank_owner_confirmed'  => '1',
+            'legal_accepted'        => '1',
             'password'              => 'Secret123!',
             'password_confirmation' => 'Secret123!',
             'national_id_front'     => $imgFile,
             'national_id_back'      => UploadedFile::fake()->image('id_back.jpg', 300, 200),
             'tourism_license'       => $pdfFile,
+            'commercial_doc'        => UploadedFile::fake()->createWithContent('cr_nawaf.pdf', $pdfBytes),
         ])->assertRedirect(route('provider.dashboard'));
 
         $provider = ServiceProvider::where('email', 'pdf-img@example.com')->firstOrFail();
@@ -1399,5 +1429,292 @@ class ServiceProviderPortalTest extends TestCase
             ->assertRedirect(route('provider.appointments.index'));
 
         $this->assertDatabaseMissing('provider_appointments', ['id' => $farAppt->id]);
+    }
+
+    public function test_first_month_free_trial_activates_on_approval_blocks_on_expiry_upgrades_cleanly_and_prevents_abuse(): void
+    {
+        $admin = $this->createAdmin();
+
+        // 1. Brand-new provider starts pending & inactive (blocked BEFORE Admin approval)
+        $provider = $this->createProvider([
+            'email'               => 'trial-new@example.com',
+            'phone'               => '0551110001',
+            'iban'                => 'SA1180000000608010167511',
+            'national_id_number'  => '1099887766',
+            'service_type'        => 'serviced_suites',
+            'property_kind'       => 'شقة',
+            'approval_status'     => 'pending',
+            'subscription_status' => 'inactive',
+        ]);
+
+        $this->assertFalse($provider->isOnFreeTrial());
+        $this->assertFalse($provider->hasUsedFreeTrial());
+        $this->assertFalse($provider->canOperate());
+
+        $this->actingAs($provider, 'provider')
+            ->get(route('provider.invoices.create'))
+            ->assertRedirect(route('provider.dashboard'));
+
+        // 2. Admin approves account -> ONE-TIME 1-month free trial activates automatically!
+        $this->actingAs($admin, 'web')
+            ->post(route('admin.providers.approve-account', $provider))
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $provider->refresh();
+        $this->assertTrue($provider->isAccountApproved());
+        $this->assertTrue($provider->hasActiveSubscription());
+        $this->assertTrue($provider->isOnFreeTrial());
+        $this->assertTrue($provider->hasUsedFreeTrial());
+        $this->assertTrue($provider->canOperate());
+        $this->assertSame('فترة تجريبية مجانية', $provider->subscriptionStatusLabel());
+        $this->assertGreaterThanOrEqual(27, $provider->subscriptionDaysRemaining());
+
+        $trialSub = ProviderSubscription::where('service_provider_id', $provider->id)->firstOrFail();
+        $this->assertSame(ProviderSubscriptionService::FREE_TRIAL_REFERENCE, $trialSub->payment_reference);
+        $this->assertEquals(0.00, (float) $trialSub->amount);
+        $this->assertSame(1, (int) $trialSub->duration_months);
+
+        // Provider sees free trial badges on dashboard & subscription page AND can create invoices & contracts immediately
+        $this->actingAs($provider, 'provider')
+            ->get(route('provider.dashboard'))
+            ->assertOk()
+            ->assertSee('فترة تجريبية مجانية');
+
+        $this->actingAs($provider, 'provider')
+            ->get(route('provider.subscription'))
+            ->assertOk()
+            ->assertSee('الفترة التجريبية المجانية');
+
+        $this->actingAs($provider, 'provider')
+            ->get(route('provider.invoices.create'))
+            ->assertOk();
+
+        $this->actingAs($provider, 'provider')
+            ->get(route('provider.contracts.create'))
+            ->assertOk();
+
+        // Admin index filter sub_status=trial includes this provider
+        $this->actingAs($admin, 'web')
+            ->get(route('admin.providers.index', ['sub_status' => 'trial']))
+            ->assertOk()
+            ->assertSee($provider->business_name);
+
+        // 3. Re-approving after rejection MUST NOT grant a second free trial!
+        $this->actingAs($admin, 'web')
+            ->post(route('admin.providers.reject-account', $provider), ['rejection_reason' => 'مراجعة مؤقتة'])
+            ->assertRedirect();
+
+        $this->actingAs($admin, 'web')
+            ->post(route('admin.providers.approve-account', $provider))
+            ->assertRedirect();
+
+        $this->assertSame(1, ProviderSubscription::where('service_provider_id', $provider->id)->count());
+
+        // 4. After the 1-month free trial expires -> provider is IMMEDIATELY BLOCKED with trial-expired message!
+        $provider->update(['subscription_ends_at' => now()->subMinute()]);
+        $provider->refresh();
+
+        $this->assertFalse($provider->hasActiveSubscription());
+        $this->assertFalse($provider->isOnFreeTrial());
+        $this->assertTrue($provider->isFreeTrialExpired());
+        $this->assertFalse($provider->canOperate());
+        $this->assertSame('انتهت الفترة التجريبية', $provider->subscriptionStatusLabel());
+
+        $this->actingAs($provider, 'provider')
+            ->get(route('provider.invoices.create'))
+            ->assertRedirect(route('provider.dashboard'))
+            ->assertSessionHas('error', 'انتهت فترتك التجريبية المجانية (الشهر الأول). يُرجى اختيار باقة والاشتراك الآن من صفحة الباقات لمتابعة إصدار الفواتير والعقود.');
+
+        $this->actingAs($provider, 'provider')
+            ->get(route('provider.contracts.create'))
+            ->assertRedirect(route('provider.dashboard'))
+            ->assertSessionHas('error');
+
+        // 5. Provider upgrades to a paid subscription -> is_on_trial becomes false and access unlocks immediately!
+        $this->actingAs($admin, 'web')
+            ->post(route('admin.providers.subscription.activate', $provider), [
+                'duration_months'   => 1,
+                'amount'            => 199,
+                'payment_reference' => 'PAID-UPGRADE-01',
+            ])->assertRedirect();
+
+        $provider->refresh();
+        $this->assertTrue($provider->hasActiveSubscription());
+        $this->assertFalse($provider->isOnFreeTrial());
+        $this->assertFalse($provider->isFreeTrialExpired());
+        $this->assertTrue($provider->canOperate());
+        $this->assertSame('نشط', $provider->subscriptionStatusLabel());
+
+        $this->actingAs($provider, 'provider')
+            ->get(route('provider.invoices.create'))
+            ->assertOk();
+
+        // 6. Anti-abuse check: second account using the SAME IBAN or national ID MUST NOT get a second free trial!
+        $duplicateAbuser = $this->createProvider([
+            'email'               => 'trial-abuser@example.com',
+            'phone'               => '0552220002',
+            'iban'                => 'SA1180000000608010167511', // same IBAN as provider 1!
+            'national_id_number'  => '1088776655',
+            'approval_status'     => 'pending',
+            'subscription_status' => 'inactive',
+        ]);
+
+        $this->actingAs($admin, 'web')
+            ->post(route('admin.providers.approve-account', $duplicateAbuser))
+            ->assertRedirect();
+
+        $duplicateAbuser->refresh();
+        $this->assertTrue($duplicateAbuser->isAccountApproved());
+        $this->assertFalse($duplicateAbuser->isOnFreeTrial());
+        $this->assertFalse($duplicateAbuser->hasActiveSubscription());
+        $this->assertFalse($duplicateAbuser->canOperate());
+        $this->assertSame(0, ProviderSubscription::where('service_provider_id', $duplicateAbuser->id)->count());
+
+        // 7. Upgrading DURING active free trial extends seamlessly from trial end date (zero lost days)!
+        $earlyUpgrader = $this->createProvider([
+            'email'               => 'trial-early-upgrade@example.com',
+            'phone'               => '0553330003',
+            'iban'                => 'SA2280000000608010167522',
+            'national_id_number'  => '1077665544',
+            'approval_status'     => 'pending',
+            'subscription_status' => 'inactive',
+        ]);
+
+        $this->actingAs($admin, 'web')
+            ->post(route('admin.providers.approve-account', $earlyUpgrader))
+            ->assertRedirect();
+
+        $earlyUpgrader->refresh();
+        $this->assertTrue($earlyUpgrader->isOnFreeTrial());
+        $trialEnd = $earlyUpgrader->subscription_ends_at->copy();
+
+        $this->actingAs($admin, 'web')
+            ->post(route('admin.providers.subscription.activate', $earlyUpgrader), [
+                'duration_months'   => 1,
+                'amount'            => 199,
+                'payment_reference' => 'EARLY-PAID-01',
+            ])->assertRedirect();
+
+        $earlyUpgrader->refresh();
+        $this->assertFalse($earlyUpgrader->isOnFreeTrial());
+        $this->assertTrue($earlyUpgrader->hasActiveSubscription());
+        $this->assertSame($trialEnd->copy()->addMonth()->format('Y-m-d'), $earlyUpgrader->subscription_ends_at->format('Y-m-d'));
+    }
+
+    public function test_website_and_mobile_parity_security_config_cache_and_push_dispatch(): void
+    {
+        // 1. Mobile .well-known deep links resolve strictly via config/services.php (safe under config:cache)
+        Config::set('services.mobile.apple_team_id', 'XYZ987TEAM');
+        Config::set('services.mobile.android_app_link_sha256', '11:22:33:44');
+
+        $this->get('/.well-known/apple-app-site-association')
+            ->assertOk()
+            ->assertJsonPath('applinks.details.0.appIDs.0', 'XYZ987TEAM.me.thiqa.app');
+
+        $this->get(route('provider.register'))->assertOk()->assertSee('legal_accepted');
+
+        $this->get('/.well-known/assetlinks.json')
+            ->assertOk()
+            ->assertJsonPath('0.target.sha256_cert_fingerprints.0', '11:22:33:44');
+
+        // 2. Legacy TabbyService contains zero hardcoded sandbox secrets or runtime env() calls
+        $tabbySource = (string) file_get_contents(app_path('Services/TabbyService.php'));
+        $this->assertDoesNotMatchRegularExpression('/\b(?:pk|sk)_test_[0-9a-zA-Z-]{8,}/', $tabbySource);
+        $this->assertStringNotContainsString('Qas12', $tabbySource);
+        $this->assertStringNotContainsString('env(', $tabbySource);
+
+        // 3. Public legal/support/account-deletion routes return 200 and disclose mobile & payment parity
+        $this->get('/privacy')
+            ->assertOk()
+            ->assertSee('Telr')
+            ->assertSee('Tamara')
+            ->assertSee('delete-account');
+        $this->get('/terms')->assertOk()->assertSee('Tamara')->assertSee('Telr');
+        $this->get('/support')->assertOk();
+        $this->get('/delete-account')->assertOk();
+        $this->get('/refund-policy')->assertOk();
+
+        // 4. Operational gate parity: unapproved provider with future subscription date cannot store web invoices
+        $unapprovedActive = $this->createProvider([
+            'email'                => 'unapproved-active@example.com',
+            'phone'                => '0554443322',
+            'iban'                 => 'SA3380000000608010167533',
+            'approval_status'      => 'pending',
+            'subscription_status'  => 'active',
+            'subscription_ends_at' => now()->addMonth(),
+        ]);
+
+        $this->actingAs($unapprovedActive, 'provider')
+            ->post(route('provider.invoices.store'), [
+                'customer_name'  => 'عميل اختبار',
+                'customer_phone' => '0501112233',
+                'title'          => 'فاتورة اختبارية',
+                'amount'         => 200,
+            ])->assertRedirect(route('provider.dashboard'));
+
+        $this->assertDatabaseCount('provider_invoices', 0);
+
+        // 5. Web Admin actions dispatch mobile push notifications matching Mobile API behavior
+        $admin = $this->createAdmin();
+        $provider = $this->createProvider([
+            'email'           => 'web-push-target@example.com',
+            'phone'           => '0554443399',
+            'iban'            => 'SA4480000000608010167544',
+            'approval_status' => 'pending',
+            'wallet_balance'  => 500,
+        ]);
+
+        $invoice = ProviderInvoice::create([
+            'service_provider_id' => $provider->id,
+            'invoice_number'      => 'INV-PUSH-001',
+            'service_type'        => $provider->service_type,
+            'title'               => 'خدمة اختبار الإشعار',
+            'amount'              => 300,
+            'total_payable'       => 300,
+            'customer_name'       => 'سالم السالم',
+            'customer_phone'      => '0509988776',
+            'status'              => 'pending',
+            'public_token'        => 'tok-push-parity-001',
+        ]);
+
+        $pushSpy = $this->mock(MobilePushNotificationService::class);
+        $pushSpy->shouldReceive('notifyAccountApproved')->once();
+        $pushSpy->shouldReceive('notifyAccountRejected')->once();
+        $pushSpy->shouldReceive('notifyInvoicePaid')->once();
+        $pushSpy->shouldReceive('notifyWalletSettled')->once();
+
+        $this->actingAs($admin, 'web')
+            ->post(route('admin.providers.approve-account', $provider))
+            ->assertRedirect();
+
+        $this->actingAs($admin, 'web')
+            ->post(route('admin.providers.invoices.confirm-paid', $invoice), ['payment_method' => 'standard'])
+            ->assertRedirect();
+
+        $this->actingAs($admin, 'web')
+            ->post(route('admin.providers.wallet.settle', $provider), ['settle_mode' => 'full', 'reference' => 'TRX-99'])
+            ->assertRedirect();
+
+        $this->actingAs($admin, 'web')
+            ->post(route('admin.providers.reject-account', $provider), ['rejection_reason' => 'سبب اختباري'])
+            ->assertRedirect();
+
+        // 6. Store reviewer demo seeder creates an active serviced-suites provider usable on Web & Mobile API
+        $this->seed(\Database\Seeders\ReviewerDemoSeeder::class);
+        $this->seed(\Database\Seeders\ReviewerDemoSeeder::class); // idempotent rerun
+
+        $reviewer = ServiceProvider::where('email', \Database\Seeders\ReviewerDemoSeeder::DEMO_EMAIL)->firstOrFail();
+        $this->assertTrue($reviewer->canOperate());
+        $this->assertTrue($reviewer->isServicedSuites());
+
+        $this->postJson('/api/v1/auth/login', [
+            'email'       => \Database\Seeders\ReviewerDemoSeeder::DEMO_EMAIL,
+            'password'    => \Database\Seeders\ReviewerDemoSeeder::DEMO_PASSWORD,
+            'device_name' => 'ReviewTestDevice',
+            'platform'    => 'ios',
+        ])->assertOk()
+          ->assertJsonPath('guard', 'provider')
+          ->assertJsonPath('user.can_operate', true);
     }
 }

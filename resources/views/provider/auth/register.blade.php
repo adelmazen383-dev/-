@@ -7,6 +7,14 @@
             سجّل نشاطك سواء كنت منسق مناسبات، مصوّراً، صاحب شقق وأجنحة فندقية، أو مقدّم خدمات حرة — وابدأ بإصدار فواتيرك الإلكترونية فوراً بعد الاعتماد.
         </p>
 
+        <!-- Free First Month Trial Banner -->
+        <div class="mt-3 rounded-xl bg-[#064e3b] text-white px-3.5 py-2.5 border border-emerald-700/40 flex items-center justify-between gap-3 flex-wrap">
+            <div class="text-xs leading-relaxed">
+                <span class="font-black text-emerald-300">الشهر الأول مجاني تجريبياً:</span>
+                <span class="text-emerald-50">يبدأ شهرك التجريبي المجاني تلقائياً فور اعتماد الإدارة لحسابك، وبعد انتهائه يمكنك الاستمرار بالاشتراك الشهري.</span>
+            </div>
+        </div>
+
         <!-- Multi-Sector Registration Benefits Strip -->
         <div class="mt-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11.5px]">
             <div class="rounded-xl bg-emerald-50/70 border border-emerald-200/80 px-3 py-2">
@@ -124,8 +132,9 @@
                 </div>
 
                 <div>
-                    <label for="national_id_number" class="block text-xs font-bold text-slate-700 mb-1">رقم الهوية الوطنية (اختياري)</label>
-                    <input type="text" id="national_id_number" name="national_id_number" value="{{ old('national_id_number') }}" class="p-input" placeholder="10xxxxxxxx" dir="ltr">
+                    <label for="national_id_number" class="block text-xs font-bold text-slate-700 mb-1">رقم الهوية الوطنية / الإقامة <span class="text-rose-500">*</span></label>
+                    <input type="text" id="national_id_number" name="national_id_number" value="{{ old('national_id_number') }}" required pattern="[0-9]{10,14}" inputmode="numeric" class="p-input" placeholder="10xxxxxxxx" dir="ltr">
+                    @error('national_id_number') <p class="text-rose-600 text-xs font-bold mt-1">{{ $message }}</p>@enderror
                 </div>
 
                 <div>
@@ -134,8 +143,9 @@
                 </div>
 
                 <div class="sm:col-span-2" id="cr-number-wrap">
-                    <label for="commercial_register" class="block text-xs font-bold text-slate-700 mb-1">رقم وثيقة العمل الحر أو السجل التجاري / رقم الترخيص (اختياري)</label>
-                    <input type="text" id="commercial_register" name="commercial_register" value="{{ old('commercial_register') }}" class="p-input" placeholder="أدخل الرقم إن وُجد" dir="ltr">
+                    <label for="commercial_register" class="block text-xs font-bold text-slate-700 mb-1">رقم السجل التجاري أو وثيقة العمل الحر <span class="text-rose-500">*</span></label>
+                    <input type="text" id="commercial_register" name="commercial_register" value="{{ old('commercial_register') }}" required minlength="5" class="p-input" placeholder="أدخل رقم السجل التجاري أو وثيقة العمل الحر" dir="ltr">
+                    @error('commercial_register') <p class="text-rose-600 text-xs font-bold mt-1">{{ $message }}</p>@enderror
                 </div>
             </div>
         </div>
@@ -179,12 +189,12 @@
                     @error('tourism_license') <p class="text-rose-600 text-xs font-bold mt-1">{{ $message }}</p>@enderror
                 </div>
 
-                <!-- Freelance Document or Commercial Register (Required for coordination & photography) -->
-                <div id="doc-commercial-wrap" class="hidden p-3 rounded-xl border-2 border-indigo-200 bg-indigo-50/50">
+                <!-- Freelance Document or Commercial Register (Required for ALL) -->
+                <div id="doc-commercial-wrap" class="p-3 rounded-xl border-2 border-indigo-200 bg-indigo-50/50">
                     <label for="commercial_doc" class="block text-xs font-extrabold text-indigo-900 mb-1">
                         وثيقة عمل حر أو سجل تجاري <span id="commercial-req" class="text-rose-500">*</span>
                     </label>
-                    <input type="file" id="commercial_doc" name="commercial_doc" accept=".jpg,.jpeg,.png,.webp,.pdf"
+                    <input type="file" id="commercial_doc" name="commercial_doc" required accept=".jpg,.jpeg,.png,.webp,.pdf"
                            class="block w-full text-xs text-slate-700 file:ml-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-indigo-600 file:text-white hover:file:bg-indigo-700 cursor-pointer">
                     @error('commercial_doc') <p class="text-rose-600 text-xs font-bold mt-1">{{ $message }}</p>@enderror
                 </div>
@@ -246,6 +256,21 @@
             </div>
         </div>
 
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <label class="flex items-start gap-2.5 text-xs font-bold text-slate-700 cursor-pointer">
+                <input type="checkbox" id="legal_accepted" name="legal_accepted" value="1" {{ old('legal_accepted') ? 'checked' : '' }} required
+                       class="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                <span>
+                    أوافق على
+                    <a href="{{ route('privacy') }}" target="_blank" class="text-emerald-700 underline font-extrabold">سياسة الخصوصية</a>
+                    و
+                    <a href="{{ route('terms') }}" target="_blank" class="text-emerald-700 underline font-extrabold">الشروط والأحكام</a>
+                    الخاصة بمنصة ثقة.
+                </span>
+            </label>
+            @error('legal_accepted') <p class="text-rose-600 text-xs font-bold mt-1">{{ $message }}</p>@enderror
+        </div>
+
         <button type="submit" class="p-btn-primary">
             تسجيل الحساب ورفع الوثائق
         </button>
@@ -296,8 +321,9 @@
         tourismWrap.classList.add('hidden');
         tourismInput.required = false;
 
-        commWrap.classList.add('hidden');
-        commInput.required = false;
+        commWrap.classList.remove('hidden', 'sm:col-span-2');
+        commInput.required = true;
+        commReq.classList.remove('hidden');
 
         photoWrap.classList.add('hidden');
         photoInput.required = false;
@@ -317,32 +343,22 @@
             bankConfirmWrap.classList.remove('hidden');
             bankConfirmCheck.required = true;
             bankHint.textContent = 'يشترط أن يكون الحساب البنكي بنفس اسم صاحب النشاط / العقار.';
-            kycHint.textContent = 'المطلوب لأصحاب العقارات والأجنحة الفندقية: تصوير الهوية الوطنية (أمام وخلف) + رخصة السياحة + حساب بنكي بنفس اسم صاحب النشاط.';
+            kycHint.textContent = 'المطلوب لأصحاب العقارات والأجنحة الفندقية: رقم الهوية + الهوية الوطنية (أمام وخلف) + رخصة السياحة + وثيقة عمل حر أو سجل تجاري + حساب بنكي بنفس اسم صاحب النشاط.';
         } else if (type === 'coordination') {
-            commWrap.classList.remove('hidden');
             commWrap.classList.add('sm:col-span-2');
-            commInput.required = true;
-            commReq.classList.remove('hidden');
             bankHint.textContent = 'حساب بنكي باسمك أو باسم المنشأة لتحويل أرباح الفواتير.';
-            kycHint.textContent = 'المطلوب للمنسقين: وثيقة عمل حر أو سجل تجاري + اسم المنشأة أو الشخص + الهوية الوطنية + حساب بنكي.';
+            kycHint.textContent = 'المطلوب للمنسقين: رقم الهوية + الهوية الوطنية + وثيقة عمل حر أو سجل تجاري + اسم المنشأة أو الشخص + حساب بنكي.';
         } else if (type === 'photography') {
-            commWrap.classList.remove('hidden');
-            commWrap.classList.remove('sm:col-span-2');
-            commInput.required = true;
-            commReq.classList.remove('hidden');
             photoWrap.classList.remove('hidden');
             photoInput.required = true;
             bankHint.textContent = 'حساب بنكي باسمك أو باسم المنشأة لتحويل أرباح الفواتير.';
-            kycHint.textContent = 'المطلوب للمصورين: ترخيص التصوير + وثيقة عمل حر أو سجل تجاري + اسم المنشأة أو الشخص + الهوية الوطنية + حساب بنكي.';
+            kycHint.textContent = 'المطلوب للمصورين: رقم الهوية + ترخيص التصوير + وثيقة عمل حر أو سجل تجاري + اسم المنشأة أو الشخص + الهوية الوطنية + حساب بنكي.';
         } else {
             customWrap.classList.remove('hidden');
             customInput.required = true;
-            commWrap.classList.remove('hidden');
             commWrap.classList.add('sm:col-span-2');
-            commInput.required = false;
-            commReq.classList.add('hidden');
             bankHint.textContent = 'حساب بنكي لتحويل أرباح الفواتير من المحفظة.';
-            kycHint.textContent = 'المطلوب للخدمات الأخرى: كتابة اسم وتفاصيل الخدمة + الهوية الوطنية + حساب بنكي (ووثيقة العمل الحر أو السجل التجاري اختياري).';
+            kycHint.textContent = 'المطلوب للخدمات الأخرى: رقم الهوية + كتابة اسم وتفاصيل الخدمة + الهوية الوطنية + وثيقة العمل الحر أو السجل التجاري (إجباري) + حساب بنكي.';
         }
     }
 

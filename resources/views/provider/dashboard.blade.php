@@ -2,24 +2,39 @@
 
 @section('content')
     @php
-        $activeSub  = $provider->hasActiveSubscription();
-        $isApproved = $provider->isAccountApproved();
-        $canOperate = $provider->canOperate();
-        $subStatus  = $provider->effectiveSubscriptionStatus();
+        $activeSub      = $provider->hasActiveSubscription();
+        $isOnTrial      = $provider->isOnFreeTrial();
+        $isTrialExpired = $provider->isFreeTrialExpired();
+        $isApproved     = $provider->isAccountApproved();
+        $canOperate     = $provider->canOperate();
+        $subStatus      = $provider->effectiveSubscriptionStatus();
     @endphp
 
     <div class="space-y-4">
-        <!-- Slim Executive Status Strip (Separates Account Approval vs Self-Service Subscription) -->
+        <!-- Slim Executive Status Strip (Separates Account Approval vs Free Trial & Subscription) -->
         @if($canOperate)
             <div class="rounded-xl bg-[#064e3b] border border-emerald-700/40 text-white px-4 py-3.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
-                        <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200 text-[11px] font-bold">حساب معتمد · اشتراك نشط</span>
-                        <span class="text-xs text-emerald-200/90">صالح حتى <strong>{{ $provider->subscription_ends_at->format('Y-m-d') }}</strong> (متبقي {{ $provider->subscriptionDaysRemaining() }} يوم)</span>
+                        @if($isOnTrial)
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-sky-400/25 text-sky-100 text-[11px] font-bold">حساب معتمد · فترة تجريبية مجانية (الشهر الأول)</span>
+                            <span class="text-xs text-emerald-200/90">تنتهي في <strong>{{ $provider->subscription_ends_at->format('Y-m-d') }}</strong> (متبقي {{ $provider->subscriptionDaysRemaining() }} يوم) — بعدها يلزم الاشتراك</span>
+                        @else
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200 text-[11px] font-bold">حساب معتمد · اشتراك نشط</span>
+                            <span class="text-xs text-emerald-200/90">صالح حتى <strong>{{ $provider->subscription_ends_at->format('Y-m-d') }}</strong> (متبقي {{ $provider->subscriptionDaysRemaining() }} يوم)</span>
+                        @endif
                     </div>
-                    <h2 class="text-sm sm:text-base font-black mt-1 truncate">مرحباً {{ $provider->business_name }} — خدمة إصدار الفواتير مفعّلة</h2>
+                    <h2 class="text-sm sm:text-base font-black mt-1 truncate">
+                        {{ $isOnTrial ? 'مرحباً ' . $provider->business_name . ' — شهرك التجريبي المجاني مفعّل بالكامل' : 'مرحباً ' . $provider->business_name . ' — خدمة إصدار الفواتير مفعّلة' }}
+                    </h2>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    @if($isOnTrial)
+                        <a href="{{ route('provider.subscription') }}"
+                           class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs sm:text-sm transition">
+                            باقات الاشتراك
+                        </a>
+                    @endif
                     <a href="{{ route('provider.appointments.index') }}"
                        class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-white font-extrabold text-xs sm:text-sm transition">
                         مواعيدي
@@ -48,6 +63,10 @@
                             <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-400/20 text-emerald-100 text-[11px] font-bold">
                                 اشتراكك مفعّل حتى {{ $provider->subscription_ends_at->format('Y-m-d') }}
                             </span>
+                        @elseif(! $provider->isAccountRejected() && ! $provider->hasUsedFreeTrial())
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-sky-400/20 text-sky-100 text-[11px] font-bold">
+                                الشهر الأول مجاني تجريبياً عند الاعتماد
+                            </span>
                         @endif
                     </div>
                     <h2 class="text-sm sm:text-base font-black mt-1">
@@ -65,14 +84,14 @@
                         @elseif($activeSub)
                             تم تسجيل سداد وتفعيل اشتراكك بنجاح. لا يمكن إصدار الفواتير أو العقود قبل اعتماد حسابك من الإدارة.
                         @else
-                            لا يمكن إصدار الفواتير أو العقود قبل اعتماد الإدارة لحسابك. يمكنك تفعيل اشتراكك مباشرة الآن عبر الدفع الإلكتروني.
+                            بمجرد اعتماد الإدارة لحسابك ووثائقك، سيتفعّل لك الشهر الأول مجاناً (فترة تجريبية) تلقائياً لتبدأ إصدار الفواتير والعقود فوراً، وبعد انتهاء الشهر التجريبي يمكنك الاستمرار بالاشتراك.
                         @endif
                     </p>
                 </div>
                 @if(! $activeSub && ! $provider->isAccountRejected())
                     <a href="{{ route('provider.subscription') }}"
                        class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs sm:text-sm shadow transition shrink-0">
-                        اشترك الآن
+                        استعراض الباقات
                     </a>
                 @endif
             </div>
@@ -84,7 +103,9 @@
                         <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-200 text-[11px] font-bold">{{ $provider->subscriptionStatusLabel() }}</span>
                     </div>
                     <h2 class="text-sm sm:text-base font-black mt-1">
-                        @if($subStatus === 'expired')
+                        @if($isTrialExpired)
+                            انتهت فترتك التجريبية المجانية (الشهر الأول) — اشترك الآن لمتابعة العمل
+                        @elseif($subStatus === 'expired')
                             انتهت مدة اشتراكك — جدّد مباشرة الآن
                         @elseif($subStatus === 'suspended')
                             تم إيقاف اشتراكك مؤقتاً
@@ -93,7 +114,11 @@
                         @endif
                     </h2>
                     <p class="text-xs text-emerald-100/80 mt-0.5 leading-relaxed">
-                        ادفع قيمة الباقة إلكترونياً وسيتفعل اشتراكك تلقائياً في نفس اللحظة بدون الحاجة للتواصل معنا.
+                        @if($isTrialExpired)
+                            انتهى الشهر التجريبي المجاني. اختر باقتك واشترك إلكترونياً الآن ليُعاد فتح إصدار الفواتير والعقود تلقائياً في نفس اللحظة.
+                        @else
+                            ادفع قيمة الباقة إلكترونياً وسيتفعل اشتراكك تلقائياً في نفس اللحظة بدون الحاجة للتواصل معنا.
+                        @endif
                     </p>
                 </div>
                 <a href="{{ route('provider.subscription') }}"

@@ -114,12 +114,13 @@ class AuthController extends Controller
             'custom_service_name' =>['nullable', 'required_if:service_type,other', 'string', 'max:150'],
             'service_description' =>['required', 'string', 'min:10', 'max:1000'],
             'city' =>['nullable', 'string', 'max:100'],
-            'commercial_register' =>['nullable', 'string', 'max:100'],
-            'national_id_number' =>['nullable', 'string', 'max:30'],
+            'commercial_register' =>['required', 'string', 'min:5', 'max:100'],
+            'national_id_number' =>['required', 'string', 'regex:/^[0-9]{10,14}$/'],
             'bank_name' =>['required', 'string', 'max:120'],
             'bank_account_name' =>['required', 'string', 'max:150'],
             'iban' =>['required', 'string', 'min:15', 'max:50'],
             'bank_owner_confirmed'=>$serviceType === 'serviced_suites' ? ['accepted'] : ['nullable'],
+            'legal_accepted' =>['accepted'],
             'password' =>['required', 'confirmed', Password::min(8)],
 
             // KYC Document Uploads (images or PDF, max 5MB each)
@@ -130,9 +131,7 @@ class AuthController extends Controller
             'tourism_license' =>$serviceType === 'serviced_suites'
                 ? ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120']
                 : ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
-            'commercial_doc' =>in_array($serviceType, ['coordination', 'photography'], true)
-                ? ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120']
-                : ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
+            'commercial_doc' =>['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
             'photography_license' =>$serviceType === 'photography'
                 ? ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120']
                 : ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
@@ -150,11 +149,16 @@ class AuthController extends Controller
             'custom_service_name.required_if' =>'يرجى كتابة اسم الخدمة عند اختيار (أخرى).',
             'service_description.required' =>'يرجى كتابة وصف واضح للخدمة التي تقدمها.',
             'service_description.min' =>'يرجى كتابة وصف لا يقل عن 10 أحرف عن خدمتك.',
+            'national_id_number.required' =>'رقم الهوية الوطنية / الإقامة إجباري.',
+            'national_id_number.regex' =>'رقم الهوية يجب أن يتكون من 10 إلى 14 رقماً.',
+            'commercial_register.required' =>'رقم السجل التجاري أو وثيقة العمل الحر إجباري.',
+            'commercial_register.min' =>'يرجى إدخال رقم سجل تجاري صحيح.',
             'bank_name.required' =>'يرجى إدخال اسم البنك.',
             'bank_account_name.required' =>'يرجى إدخال اسم صاحب الحساب البنكي.',
             'iban.required' =>'يرجى إدخال رقم الآيبان (IBAN).',
             'iban.min' =>'يرجى إدخال رقم آيبان صحيح.',
             'bank_owner_confirmed.accepted' =>'يجب الإقرار بأن الحساب البنكي بنفس اسم صاحب النشاط.',
+            'legal_accepted.accepted' =>'يجب الموافقة على سياسة الخصوصية والشروط والأحكام لإتمام التسجيل.',
             'national_id_front.required' =>'يرجى إرفاق صورة الهوية الوطنية (الوجه الأمامي).',
             'national_id_back.required' =>'يرجى إرفاق صورة الهوية الوطنية (الوجه الخلفي) لأصحاب العقارات والأجنحة الفندقية.',
             'tourism_license.required' =>'يرجى إرفاق رخصة السياحة للأجنحة الفندقية / العقار.',
@@ -172,7 +176,7 @@ class AuthController extends Controller
             'business_name' =>trim($validated['business_name']),
             'email' =>$validated['email'],
             'phone' =>$validated['phone'],
-            'password' =>$validated['password'],
+            'password' =>Hash::driver('argon2id')->make($validated['password']),
             'service_type' =>$validated['service_type'],
             'property_kind' =>$validated['service_type'] === 'serviced_suites'
                 ? ($validated['property_kind'] ?? null)
@@ -225,7 +229,7 @@ class AuthController extends Controller
         \Illuminate\Support\Facades\Cache::forget('admin.providers.dashboard_metrics');
 
         return redirect()->route('provider.dashboard')
-            ->with('success', 'تم تسجيل حسابك ورفع وثائقك بنجاح! حسابك الآن بانتظار اعتماد وتفعيل الإدارة، ويمكنك الاشتراك مباشرة في أي باقة من صفحة الباقات.');
+            ->with('success', 'تم تسجيل حسابك ورفع وثائقك بنجاح! حسابك الآن بانتظار اعتماد الإدارة، وفور الاعتماد سيبدأ شهرك الأول التجريبي مجاناً تلقائياً، وبعدها يمكنك الاستمرار بالاشتراك.');
     }
 
     /* ── Logout ── */

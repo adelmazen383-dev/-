@@ -55,10 +55,10 @@ class InvoiceController extends Controller
         /** @var ServiceProvider $provider */
         $provider = Auth::guard('provider')->user();
 
-        // Double defense-in-depth subscription check (alongside provider.subscribed middleware)
-        if (!$provider->hasActiveSubscription()) {
+        // Double defense-in-depth operational check (active + approved + valid subscription/trial)
+        if (!$provider->canOperate()) {
             return redirect()->route('provider.dashboard')
-                ->with('error', 'يجب أن يكون اشتراكك الشهري نشطاً لتتمكن من إنشاء فواتير جديدة.');
+                ->with('error', 'يجب أن يكون حسابك مفعلاً ومعتمداً واشتراكك نشطاً لتتمكن من إنشاء فواتير جديدة.');
         }
 
         $validated = $request->validate([

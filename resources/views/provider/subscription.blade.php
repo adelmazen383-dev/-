@@ -2,9 +2,11 @@
 
 @section('content')
     @php
-        $activeSub    = $provider->hasActiveSubscription();
-        $isApproved   = $provider->isAccountApproved();
-        $enabledPlans = array_filter($subConfig['plans'], fn ($p) => ! empty($p['enabled']) && (float) ($p['price'] ?? 0) > 0);
+        $activeSub      = $provider->hasActiveSubscription();
+        $isOnTrial      = $provider->isOnFreeTrial();
+        $isTrialExpired = $provider->isFreeTrialExpired();
+        $isApproved     = $provider->isAccountApproved();
+        $enabledPlans   = array_filter($subConfig['plans'], fn ($p) => ! empty($p['enabled']) && (float) ($p['price'] ?? 0) > 0);
     @endphp
 
     <div class="space-y-5">
@@ -20,31 +22,39 @@
                     @elseif($activeSub)
                         تم سداد وتفعيل اشتراكك بنجاح، وسيتم فتح إصدار الفواتير والعقود تلقائياً فور اعتماد الإدارة لحسابك.
                     @else
-                        يمكنك الاشتراك وتفعيل باقتك مباشرة الآن عبر الدفع الإلكتروني، ولكن إصدار الفواتير والعقود يظل متوقفاً حتى اعتماد الإدارة لحسابك.
+                        فور اعتماد الإدارة لحسابك، سيبدأ شهرك الأول التجريبي المجاني تلقائياً بدون أي رسوم، وبعد انتهائه يمكنك الاشتراك في أي باقة أدناه. كما يمكنك الاشتراك مسبقاً الآن عبر الدفع الإلكتروني إذا رغبت.
                     @endif
                 </p>
             </div>
         @endif
 
-        <!-- Current Subscription & Account Status Strip -->
+        <!-- Current Subscription & Free Trial Status Strip -->
         <div class="rounded-xl p-4 sm:p-5 bg-[#064e3b] border border-emerald-700/40 text-white shadow-sm">
             <div class="flex flex-wrap items-center gap-2 mb-2">
                 <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold {{ $isApproved ? 'bg-emerald-400/20 text-emerald-100' : 'bg-amber-400/20 text-amber-200' }}">
                     الحساب: {{ $provider->approvalStatusLabel() }}
                 </span>
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold {{ $activeSub ? 'bg-emerald-400/20 text-emerald-100' : 'bg-white/15 text-emerald-100' }}">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold {{ $isOnTrial ? 'bg-sky-400/25 text-sky-100' : ($activeSub ? 'bg-emerald-400/20 text-emerald-100' : 'bg-white/15 text-emerald-100') }}">
                     الاشتراك: {{ $provider->subscriptionStatusLabel() }}
                 </span>
             </div>
             <h2 class="text-base sm:text-lg font-black">
-                @if($activeSub)
+                @if($isOnTrial)
+                    أنت الآن في الفترة التجريبية المجانية (الشهر الأول) — متبقي {{ $provider->subscriptionDaysRemaining() }} يوم
+                @elseif($activeSub)
                     اشتراكك نشط حتى {{ $provider->subscription_ends_at->format('Y-m-d') }} (متبقي {{ $provider->subscriptionDaysRemaining() }} يوم)
+                @elseif($isTrialExpired)
+                    انتهت فترتك التجريبية المجانية — اختر باقتك واشترك الآن لمتابعة العمل
                 @else
                     اختر باقتك واشترك مباشرة بالتفعيل الفوري
                 @endif
             </h2>
             <p class="text-xs sm:text-sm text-emerald-100/85 mt-1 leading-relaxed">
-                ادفع قيمة الباقة مباشرة عبر Apple Pay أو مدى أو البطاقات البنكية أو تمارا، وسيتفعّل اشتراكك تلقائياً فور إتمام الدفع بدون الحاجة للتواصل معنا.
+                @if($isOnTrial)
+                    فترتك التجريبية المجانية سارية حتى <strong>{{ $provider->subscription_ends_at->format('Y-m-d') }}</strong>، وبعدها يلزم الاشتراك لمتابعة إصدار الفواتير والعقود. وإذا اشتركت الآن تُضاف مدة الباقة تلقائياً بعد نهاية فترتك التجريبية بدون خسارة أي يوم.
+                @else
+                    ادفع قيمة الباقة مباشرة عبر Apple Pay أو مدى أو البطاقات البنكية أو تمارا، وسيتفعّل اشتراكك تلقائياً فور إتمام الدفع بدون الحاجة للتواصل معنا.
+                @endif
             </p>
         </div>
 
@@ -97,7 +107,7 @@
                                         <input type="hidden" name="method" value="telr">
                                         <button type="submit"
                                                 class="w-full py-3 px-4 rounded-xl bg-[#064e3b] hover:bg-emerald-800 text-white font-black text-xs sm:text-sm shadow-sm transition cursor-pointer">
-                                            {{ $activeSub ? 'تمديد الاشتراك — ادفع ' : 'اشترك الآن — ادفع ' }}{{ number_format($planPrice, 2) }} ر.س
+                                            {{ ($activeSub && ! $isOnTrial) ? 'تمديد الاشتراك — ادفع ' : 'اشترك الآن — ادفع ' }}{{ number_format($planPrice, 2) }} ر.س
                                         </button>
                                     </form>
 

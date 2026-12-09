@@ -7,6 +7,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
@@ -28,12 +29,15 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\EnsureSessionVersionValid::class,
         ]);
 
-        // ─── Middleware aliases for Service Providers portal ───
+        // ─── Middleware aliases for Service Providers portal & Mobile API v1 ───
         $middleware->alias([
-            'provider.auth'            => \App\Http\Middleware\EnsureProviderAuthenticated::class,
-            'provider.guest'           => \App\Http\Middleware\EnsureProviderGuest::class,
-            'provider.subscribed'      => \App\Http\Middleware\EnsureProviderSubscribed::class,
-            'provider.serviced_suites' => \App\Http\Middleware\EnsureProviderServicedSuites::class,
+            'provider.auth'                 => \App\Http\Middleware\EnsureProviderAuthenticated::class,
+            'provider.guest'                => \App\Http\Middleware\EnsureProviderGuest::class,
+            'provider.subscribed'           => \App\Http\Middleware\EnsureProviderSubscribed::class,
+            'provider.serviced_suites'      => \App\Http\Middleware\EnsureProviderServicedSuites::class,
+            'mobile.auth'                   => \App\Http\Middleware\AuthenticateMobileToken::class,
+            'mobile.provider.operate'       => \App\Http\Middleware\EnsureMobileProviderCanOperate::class,
+            'mobile.provider.serviced_suites' => \App\Http\Middleware\EnsureMobileProviderServicedSuites::class,
         ]);
 
         // ─── CSRF exceptions for payment webhooks ───

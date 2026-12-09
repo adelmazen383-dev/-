@@ -16,7 +16,7 @@
                     <span class="px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs font-bold {{ $provider->isAccountApproved() ? 'bg-emerald-100 text-emerald-800' : ($provider->isAccountRejected() ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-900') }}">
                         {{ $provider->approvalStatusLabel() }}
                     </span>
-                    <span class="px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs font-bold {{ $provider->hasActiveSubscription() ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700' }}">
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs font-bold {{ $provider->isOnFreeTrial() ? 'bg-sky-100 text-sky-900' : ($provider->hasActiveSubscription() ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700') }}">
                         الاشتراك: {{ $provider->subscriptionStatusLabel() }}
                     </span>
                 </div>
@@ -52,7 +52,7 @@
                     @elseif($provider->isAccountRejected())
                         سبب الرفض: <strong>{{ $provider->rejection_reason ?: 'غير محدد' }}</strong> — ممنوع من إصدار الفواتير والعقود.
                     @else
-                        لا يمكن لمقدم الخدمة إصدار أي فواتير أو عقود قبل موافقتك واعتماد الحساب هنا (حتى لو دفع الاشتراك إلكترونياً).
+                        لا يمكن لمقدم الخدمة إصدار أي فواتير أو عقود قبل موافقتك واعتماد الحساب هنا (حتى لو دفع الاشتراك إلكترونياً). وعند اعتماد الحساب لأول مرة سيتفعّل له الشهر الأول التجريبي المجاني تلقائياً، ثم ينتقل للاشتراك المدفوع بعد انتهائه.
                     @endif
                 </p>
             </div>
@@ -214,11 +214,16 @@
                     </div>
                 @endif
 
-                <div class="p-3 rounded-xl mb-4 {{ $provider->hasActiveSubscription() ? 'bg-emerald-50 border border-emerald-200' : 'bg-amber-50 border border-amber-200' }} text-xs">
+                <div class="p-3 rounded-xl mb-4 {{ $provider->isOnFreeTrial() ? 'bg-sky-50 border border-sky-200' : ($provider->hasActiveSubscription() ? 'bg-emerald-50 border border-emerald-200' : 'bg-amber-50 border border-amber-200') }} text-xs">
                     <div>الحالة الحالية: <strong>{{ $provider->subscriptionStatusLabel() }}</strong></div>
                     @if($provider->subscription_ends_at)
-                        <div class="mt-0.5">ينتهي في: <strong>{{ $provider->subscription_ends_at->format('Y-m-d H:i') }}</strong>
+                        <div class="mt-0.5">{{ $provider->isOnFreeTrial() ? 'تنتهي الفترة التجريبية في:' : 'ينتهي في:' }} <strong>{{ $provider->subscription_ends_at->format('Y-m-d H:i') }}</strong>
                             @if($provider->hasActiveSubscription()) (متبقي {{ $provider->subscriptionDaysRemaining() }} يوم) @endif
+                        </div>
+                    @endif
+                    @if($provider->hasUsedFreeTrial())
+                        <div class="mt-0.5 text-[11px] text-slate-600">
+                            استفاد من الشهر التجريبي المجاني بتاريخ: <strong dir="ltr">{{ $provider->trial_used_at->format('Y-m-d') }}</strong>
                         </div>
                     @endif
                 </div>
