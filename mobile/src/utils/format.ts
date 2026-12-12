@@ -31,13 +31,66 @@ export function formatDateTime(iso: string | null | undefined): string {
   return `${datePart} · ${String(hours).padStart(2, '0')}:${mins} ${period}`;
 }
 
-export function normalizeSaudiPhoneForWhatsApp(raw: string | null | undefined): string {
-  const digits = String(raw || '').replace(/[^0-9]/g, '');
-  if (digits.startsWith('00')) return digits.slice(2);
-  if (digits.startsWith('05') && digits.length === 10) return `966${digits.slice(1)}`;
-  if (digits.startsWith('5') && digits.length === 9) return `966${digits}`;
-  if (digits.startsWith('01') && digits.length === 11) return `20${digits.slice(1)}`;
+const ARABIC_DIGIT_MAP: Record<string, string> = {
+  '٠': '0',
+  '١': '1',
+  '٢': '2',
+  '٣': '3',
+  '٤': '4',
+  '٥': '5',
+  '٦': '6',
+  '٧': '7',
+  '٨': '8',
+  '٩': '9',
+  '۰': '0',
+  '۱': '1',
+  '۲': '2',
+  '۳': '3',
+  '۴': '4',
+  '۵': '5',
+  '۶': '6',
+  '۷': '7',
+  '۸': '8',
+  '۹': '9',
+};
+
+export function toWesternDigits(raw: string | null | undefined): string {
+  return String(raw || '').replace(/[٠-٩۰-۹]/g, (ch) => ARABIC_DIGIT_MAP[ch] ?? ch);
+}
+
+/**
+ * Normalize a Saudi mobile number to canonical local format `05xxxxxxxx`.
+ */
+export function normalizeSaudiPhone(raw: string | null | undefined): string {
+  let digits = toWesternDigits(raw).replace(/[^0-9]/g, '');
+  if (digits.startsWith('00966')) digits = digits.slice(5);
+  else if (digits.startsWith('966')) digits = digits.slice(3);
+  if (digits.startsWith('5') && digits.length === 9) return `0${digits}`;
   return digits;
+}
+
+/**
+ * Strict Saudi mobile number validation (`05xxxxxxxx`).
+ */
+export function isValidSaudiPhone(raw: string | null | undefined): boolean {
+  return /^05[0-9]{8}$/.test(normalizeSaudiPhone(raw));
+}
+
+/**
+ * Format a Saudi mobile number strictly to international WhatsApp digits (`9665xxxxxxxx`).
+ * Returns empty string for non-Saudi numbers.
+ */
+export function normalizeSaudiPhoneForWhatsApp(raw: string | null | undefined): string {
+  const normalized = normalizeSaudiPhone(raw);
+  if (!/^05[0-9]{8}$/.test(normalized)) return '';
+  return `966${normalized.slice(1)}`;
+}
+
+/**
+ * Convert Arabic/Persian numerals and strip non-digits for 6-digit attendance codes.
+ */
+export function normalizeAttendanceCodeInput(raw: string | null | undefined): string {
+  return toWesternDigits(raw).replace(/[^0-9]/g, '').slice(0, 6);
 }
 
 export async function openWhatsAppMessage(phone: string, text: string): Promise<void> {

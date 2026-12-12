@@ -20,6 +20,7 @@ import { extractApiError, formatDateTime, formatSar } from '../../../src/utils/f
 
 const FILTERS = [
   { key: '', label: 'الكل' },
+  { key: 'held', label: 'مبالغ معلقة' },
   { key: 'paid', label: 'مدفوعة' },
   { key: 'pending', label: 'بانتظار الدفع' },
   { key: 'failed', label: 'فشلت' },
@@ -122,7 +123,14 @@ export default function ProviderInvoicesListScreen() {
             >
               <View style={styles.cardTop}>
                 <Text style={styles.invNum}>{item.invoice_number}</Text>
-                <StatusBadge label={item.status_label} tone={statusTone(item.status)} />
+                <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                  <StatusBadge label={item.status_label} tone={statusTone(item.status)} />
+                  {item.is_amount_held ? (
+                    <StatusBadge label="مبلغ معلق — أدخل الرمز" tone="warning" />
+                  ) : item.attendance_verification_required && item.is_attendance_verified ? (
+                    <StatusBadge label="تم تأكيد الحضور" tone="success" />
+                  ) : null}
+                </View>
               </View>
               <Text style={styles.customerName}>{item.customer_name}</Text>
               <Text style={styles.invTitle} numberOfLines={1}>

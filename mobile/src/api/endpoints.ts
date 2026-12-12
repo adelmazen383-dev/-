@@ -17,6 +17,10 @@ import type {
   SubscriptionRecord,
   VerifiedContractResult,
   WalletTransaction,
+  WhatsAppAlertsSummary,
+  WhatsAppBridgeStatus,
+  WhatsAppLogEntry,
+  WhatsAppSettingsData,
 } from '../types/api';
 
 /* ── Authentication & Device Tokens ── */
@@ -212,6 +216,8 @@ export const providerApi = {
       provider: ProviderAccount;
       metrics: {
         wallet_balance: number;
+        held_balance?: number;
+        held_invoices?: number;
         total_earned: number;
         total_settled: number;
         total_invoices: number;
@@ -263,16 +269,32 @@ export const providerApi = {
     return data;
   },
 
+  invoiceVerifyAttendance: async (id: number | string, verificationCode: string) => {
+    const { data } = await apiClient.post<{
+      verified: boolean;
+      code: string;
+      released_to_wallet: boolean;
+      message: string;
+      invoice: ProviderInvoice;
+    }>(`/provider/invoices/${id}/verify-attendance`, {
+      verification_code: verificationCode,
+    });
+    return data;
+  },
+
   wallet: async (page = 1) => {
     const { data } = await apiClient.get<{
       summary: {
         wallet_balance: number;
+        held_balance?: number;
+        held_invoices_count?: number;
         total_earned: number;
         total_settled: number;
         bank_name: string | null;
         bank_account_name: string | null;
         iban: string | null;
       };
+      held_invoices?: ProviderInvoice[];
       transactions: WalletTransaction[];
       meta: PaginationMeta;
     }>('/provider/wallet', { params: { page } });
@@ -473,7 +495,15 @@ export const adminApi = {
         total_invoices: number;
         paid_invoices: number;
         paid_volume: number;
+        total_held_balance?: number;
+        held_invoices_count?: number;
+        overdue_held_balance?: number;
+        overdue_held_count?: number;
+        overdue_held_hours?: number;
+        failed_delivery_count?: number;
       } | null;
+      whatsapp_alerts?: WhatsAppAlertsSummary | null;
+      overdue_held_invoices?: ProviderInvoice[];
       recent_contracts: CoreContract[];
       recent_invoices: CoreInvoice[];
     }>('/admin/dashboard');
@@ -724,7 +754,12 @@ export const adminApi = {
     return data;
   },
 
-  providerInvoices: async (params?: { search?: string; status?: string; page?: number }) => {
+  providerInvoices: async (params?: {
+    search?: string;
+    status?: string;
+    attendance_status?: string;
+    page?: number;
+  }) => {
     const { data } = await apiClient.get<{ data: ProviderInvoice[]; meta: PaginationMeta }>(
       '/admin/provider-invoices',
       { params }
@@ -747,9 +782,41 @@ export const adminApi = {
     return data;
   },
 
+  providerInvoiceResendAttendanceCode: async (id: number, customerPhone?: string) => {
+    const { data } = await apiClient.post<{
+      sent: boolean;
+      status: string;
+      message: string;
+      invoice: ProviderInvoice;
+    }>(`/admin/provider-invoices/${id}/resend-attendance-code`, {
+      customer_phone: customerPhone || undefined,
+    });
+    return data;
+  },
+
+  providerInvoiceConfirmAttendance: async (id: number) => {
+    const { data } = await apiClient.post<{
+      verified: boolean;
+      released_to_wallet: boolean;
+      message: string;
+      invoice: ProviderInvoice;
+    }>(`/admin/provider-invoices/${id}/confirm-attendance`);
+    return data;
+  },
+
   wallets: async () => {
     const { data } = await apiClient.get<{
-      totals: { total_owed: number; total_settled: number; total_earned: number };
+      totals: {
+        total_owed: number;
+        total_settled: number;
+        total_earned: number;
+        total_held?: number;
+        held_count?: number;
+        overdue_held_total?: number;
+        overdue_held_count?: number;
+        overdue_held_hours?: number;
+      };
+      held_invoices?: ProviderInvoice[];
       providers_with_balance: ProviderAccount[];
       recent_transactions: WalletTransaction[];
     }>('/admin/wallets');
@@ -848,6 +915,55 @@ export const adminApi = {
     const { data } = await apiClient.post<{ message: string }>('/admin/settings/mail/test', {
       test_email: testEmail,
     });
+    return data;
+  },
+
+  whatsappSettingsGet: async () => {
+    const { data } = await apiClient.get<{
+      whatsapp: WhatsAppSettingsData;
+      default_template: string;
+      alerts: WhatsAppAlertsSummary;
+      logs: WhatsAppLogEntry[];
+    }>('/admin/settings/whatsapp');
+    return data;
+  },
+
+  whatsappSettingsSave: async (payload: {
+    message_template: string;
+    local_bridge_url: string;
+    local_bridge_secret?: string;
+    alert_email?: string;
+    overdue_held_hours?: number;
+  }) => {
+    const { data } = await apiClient.put<{
+      message: string;
+      whatsapp: WhatsAppSettingsData;
+    }>('/admin/settings/whatsapp', payload);
+    return data;
+  },
+
+  whatsappSettingsTest: async (testPhone: string) => {
+    const { data } = await apiClient.post<{ sent: boolean; message: string }>(
+      '/admin/settings/whatsapp/test',
+      { test_phone: testPhone }
+    );
+    return data;
+  },
+
+  whatsappBridgeStatus: async () => {
+    const { data } = await apiClient.get<WhatsAppBridgeStatus>('/admin/settings/whatsapp/bridge-status');
+    return data;
+  },
+
+  whatsappBridgeConnect: async () => {
+    const { data } = await apiClient.post<WhatsAppBridgeStatus>('/admin/settings/whatsapp/bridge-connect');
+    return data;
+  },
+
+  whatsappBridgeLogout: async () => {
+    const { data } = await apiClient.post<{ ok: boolean; state?: string; error?: string }>(
+      '/admin/settings/whatsapp/bridge-logout'
+    );
     return data;
   },
 

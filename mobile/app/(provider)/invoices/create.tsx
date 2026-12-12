@@ -19,7 +19,12 @@ import { useAuth } from '../../../src/context/AuthContext';
 import { ThiqaButton, ThiqaCard, ThiqaInput } from '../../../src/components/UI';
 import { Colors, Fonts, Radii } from '../../../src/theme/tokens';
 import type { ProviderAccount } from '../../../src/types/api';
-import { extractApiError, formatSar } from '../../../src/utils/format';
+import {
+  extractApiError,
+  formatSar,
+  isValidSaudiPhone,
+  normalizeSaudiPhone,
+} from '../../../src/utils/format';
 
 const PAYMENT_METHODS = [
   { key: 'all', label: 'جميع الوسائل' },
@@ -148,11 +153,19 @@ export default function CreateProviderInvoiceScreen() {
       return;
     }
 
+    if (!isValidSaudiPhone(customerPhone)) {
+      Alert.alert(
+        'رقم الجوال السعودي مطلوب',
+        'يرجى إدخال رقم جوال سعودي صحيح للعميل (يبدأ بـ 05 ويتكون من 10 أرقام، مثال: 05xxxxxxxx) لإرسال رمز التحقق عبر واتساب.'
+      );
+      return;
+    }
+
     setSubmitting(true);
     try {
       const fd = new FormData();
       fd.append('customer_name', customerName.trim());
-      fd.append('customer_phone', customerPhone.trim());
+      fd.append('customer_phone', normalizeSaudiPhone(customerPhone));
       if (customerNationalId.trim()) fd.append('customer_national_id', customerNationalId.trim());
       fd.append('title', title.trim());
       fd.append('amount', dueNow.toFixed(2));
@@ -201,7 +214,7 @@ export default function CreateProviderInvoiceScreen() {
             نموذج فاتورة · {provider.service_type_label}
           </Text>
           <Text style={styles.obsidianSub}>
-            تصدر الفاتورة بتصميم منصة ثقة وتُضاف لمحفظتك تلقائياً فور تأكيد السداد
+            فور الإصدار يُرسل النظام رمز تحقق سري لواتساب العميل السعودي، ويبقى المبلغ معلقاً بعد السداد حتى إدخال الرمز عند حضورك
           </Text>
         </View>
       </View>
@@ -216,11 +229,12 @@ export default function CreateProviderInvoiceScreen() {
           onChangeText={setCustomerName}
         />
         <ThiqaInput
-          label="رقم الجوال"
+          label="رقم واتساب العميل السعودي"
           required
           ltr
           keyboardType="phone-pad"
           placeholder="05xxxxxxxx"
+          hint="أرقام الجوال السعودية فقط (05xxxxxxxx) — يُرسل إليه رمز التحقق من الحضور تلقائياً فور الإصدار"
           value={customerPhone}
           onChangeText={setCustomerPhone}
         />
@@ -371,7 +385,7 @@ export default function CreateProviderInvoiceScreen() {
             style={styles.dueInput}
           />
           <Text style={styles.dueHint}>
-            يُضاف هذا المبلغ كاملاً لرصيد محفظتك فور تأكيد سداد العميل إلكترونياً.
+            بعد سداد العميل يُحفظ المبلغ كمبلغ معلق لحماية الطرفين، ويُضاف فوراً لرصيد محفظتك بمجرد إدخال رمز التحقق من الحضور الذي استلمه العميل على واتساب.
           </Text>
         </View>
 

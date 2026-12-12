@@ -91,6 +91,7 @@ export default function AdminTabsLayout() {
       <Tabs.Screen name="users" options={{ href: null, title: 'إدارة الموظفين والمستخدمين' }} />
       <Tabs.Screen name="subscription-settings" options={{ href: null, title: 'إعدادات باقات الاشتراك' }} />
       <Tabs.Screen name="mail-settings" options={{ href: null, title: 'إعدادات البريد (SMTP)' }} />
+      <Tabs.Screen name="whatsapp-settings" options={{ href: null, title: 'بوابة الواتساب والتحقق' }} />
     </Tabs>
   );
 }

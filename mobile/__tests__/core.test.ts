@@ -4,6 +4,9 @@ import {
   extractApiError,
   formatSar,
   formatShortDate,
+  isValidSaudiPhone,
+  normalizeAttendanceCodeInput,
+  normalizeSaudiPhone,
   normalizeSaudiPhoneForWhatsApp,
 } from '../src/utils/format';
 import { renderStrokesToPngDataUri } from '../src/utils/signaturePng';
@@ -89,12 +92,26 @@ describe('Thiqa Formatting & API Error Helpers', () => {
     expect(formatShortDate('invalid-date')).toBe('invalid-date');
   });
 
-  test('normalizeSaudiPhoneForWhatsApp normalizes KSA, Egypt, and international prefixes', () => {
+  test('Saudi-only phone validators and WhatsApp normalizer accept KSA Arabic/Western formats and reject non-Saudi numbers', () => {
+    expect(isValidSaudiPhone('0551234567')).toBe(true);
+    expect(isValidSaudiPhone('٠٥٥١٢٣٤٥٦٧')).toBe(true);
+    expect(isValidSaudiPhone('+966 55 123 4567')).toBe(true);
+    expect(isValidSaudiPhone('00966551234567')).toBe(true);
+    expect(isValidSaudiPhone('01012345678')).toBe(false);
+    expect(isValidSaudiPhone('+201220735077')).toBe(false);
+
+    expect(normalizeSaudiPhone('٠٥٥١٢٣٤٥٦٧')).toBe('0551234567');
+    expect(normalizeSaudiPhone('+966 55 123 4567')).toBe('0551234567');
+
     expect(normalizeSaudiPhoneForWhatsApp('0551234567')).toBe('966551234567');
     expect(normalizeSaudiPhoneForWhatsApp('551234567')).toBe('966551234567');
     expect(normalizeSaudiPhoneForWhatsApp('+966 55 123 4567')).toBe('966551234567');
     expect(normalizeSaudiPhoneForWhatsApp('00966551234567')).toBe('966551234567');
-    expect(normalizeSaudiPhoneForWhatsApp('01012345678')).toBe('201012345678');
+    expect(normalizeSaudiPhoneForWhatsApp('٠٥٠٩٨٧٦٥٤٣')).toBe('966509876543');
+    expect(normalizeSaudiPhoneForWhatsApp('01012345678')).toBe('');
+
+    expect(normalizeAttendanceCodeInput('١٢٣-٤٥٦٧٨')).toBe('123456');
+    expect(normalizeAttendanceCodeInput(' 09 87 65 ')).toBe('098765');
   });
 
   test('extractApiError prioritizes Laravel validation field error, then message, then network fallback', () => {
@@ -260,6 +277,7 @@ describe('Mobile Client Secret Leak Guard', () => {
       /DB_PASSWORD\s*=\s*\S+/i,
       /APP_KEY\s*=\s*base64:/i,
       /EXPO_PUSH_ACCESS_TOKEN/i,
+      /WHATSAPP_BRIDGE_SECRET\s*=\s*\S+/i,
       /\bsk_live_[A-Za-z0-9]+/,
       /\bsk_test_[A-Za-z0-9]+/,
       /-----BEGIN (RSA |EC )?PRIVATE KEY-----/,

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Alert,
   FlatList,
@@ -6,9 +6,10 @@ import {
   RefreshControl,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 import { adminApi } from '../../src/api/endpoints';
@@ -24,7 +25,14 @@ import {
 } from '../../src/components/UI';
 import { Colors, Fonts, Radii, Shadows } from '../../src/theme/tokens';
 import type { ProviderInvoice } from '../../src/types/api';
-import { extractApiError, formatDateTime, formatSar, shareLink } from '../../src/utils/format';
+import {
+  extractApiError,
+  formatDateTime,
+  formatSar,
+  isValidSaudiPhone,
+  normalizeSaudiPhone,
+  shareLink,
+} from '../../src/utils/format';
 
 const STATUS_FILTERS: Array<{ value: string; label: string }> = [
   { value: '', label: 'الكل' },
@@ -33,19 +41,38 @@ const STATUS_FILTERS: Array<{ value: string; label: string }> = [
   { value: 'failed', label: 'فاشلة' },
 ];
 
+const ATTENDANCE_FILTERS: Array<{ value: string; label: string }> = [
+  { value: '', label: 'كل حالات الحضور' },
+  { value: 'overdue_held', label: 'معلقة متأخرة' },
+  { value: 'failed_delivery', label: 'فشل الواتساب' },
+  { value: 'held', label: 'مبالغ معلقة' },
+  { value: 'verified', label: 'تم التحقق' },
+];
+
 export default function AdminProviderInvoicesScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ attendance_status?: string }>();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
+  const [attendanceStatus, setAttendanceStatus] = useState(params.attendance_status || '');
   const [viewingDoc, setViewingDoc] = useState<AuthDocTarget | null>(null);
+  const [editingPhoneId, setEditingPhoneId] = useState<number | null>(null);
+  const [phoneDraft, setPhoneDraft] = useState('');
+
+  useEffect(() => {
+    if (typeof params.attendance_status === 'string') {
+      setAttendanceStatus(params.attendance_status);
+    }
+  }, [params.attendance_status]);
 
   const { data, isLoading, isRefetching, error, refetch } = useQuery({
-    queryKey: ['admin-provider-invoices', search, status],
+    queryKey: ['admin-provider-invoices', search, status, attendanceStatus],
     queryFn: () =>
       adminApi.providerInvoices({
         search: search.trim() || undefined,
         status: status || undefined,
+        attendance_status: attendanceStatus || undefined,
         page: 1,
       }),
   });
@@ -70,7 +97,35 @@ export default function AdminProviderInvoicesScreen() {
       adminApi.providerInvoiceConfirmPaid(id, method),
     onSuccess: (res) => {
       refreshAll();
-      Alert.alert('تم السداد وإيداع المحفظة', res.message);
+      Alert.alert('تم تأكيد السداد', res.message);
+    },
+    onError: (err) => Alert.alert('خطأ', extractApiError(err)),
+  });
+
+  const resendMut = useMutation({
+    mutationFn: ({ id, phone }: { id: number; phone?: string }) => {
+      if (phone && !isValidSaudiPhone(phone)) {
+        throw new Error('يرجى إدخال رقم جوال سعودي صحيح (05xxxxxxxx).');
+      }
+      return adminApi.providerInvoiceResendAttendanceCode(
+        id,
+        phone ? normalizeSaudiPhone(phone) : undefined
+      );
+    },
+    onSuccess: (res) => {
+      setEditingPhoneId(null);
+      setPhoneDraft('');
+      refreshAll();
+      Alert.alert('إرسال رمز التحقق', res.message);
+    },
+    onError: (err) => Alert.alert('فشل الإرسال', extractApiError(err)),
+  });
+
+  const confirmAttendanceMut = useMutation({
+    mutationFn: (id: number) => adminApi.providerInvoiceConfirmAttendance(id),
+    onSuccess: (res) => {
+      refreshAll();
+      Alert.alert('تم تأكيد الحضور', res.message);
     },
     onError: (err) => Alert.alert('خطأ', extractApiError(err)),
   });
@@ -110,6 +165,66 @@ export default function AdminProviderInvoicesScreen() {
         {item.is_wallet_credited ? ' · ✓ مضافة للمحفظة' : ''}
       </Text>
 
+      {/* Attendance Verification, Held/Overdue & WhatsApp Delivery Status */}
+      {item.attendance_verification_required && (
+        <View style={styles.attStatusWrap}>
+          <View style={styles.badgeRow}>
+            {item.is_attendance_verified ? (
+              <StatusBadge label="✓ تم تأكيد الحضور" tone="success" />
+            ) : item.is_held_overdue ? (
+              <StatusBadge
+                label={`مبلغ معلق متأخر (${item.held_duration_label || '+48 س'})`}
+                tone="danger"
+              />
+            ) : item.is_amount_held ? (
+              <StatusBadge
+                label={`مبلغ معلق (${item.held_duration_label || 'بانتظار الرمز'})`}
+                tone="warning"
+              />
+            ) : (
+              <StatusBadge label="بانتظار رمز الحضور" tone="info" />
+            )}
+
+            {item.attendance_delivery_status === 'sent' ? (
+              <StatusBadge label="واتساب: أُرسل" tone="success" />
+            ) : item.attendance_delivery_status === 'failed' ? (
+              <StatusBadge
+                label={item.is_pending_auto_retry ? 'واتساب: إعادة محاولة تلقائية' : 'واتساب: فشل الإرسال'}
+                tone="danger"
+              />
+            ) : null}
+          </View>
+
+          {item.attendance_delivery_error ? (
+            <Text style={styles.deliveryErrTxt}>
+              سبب الفشل: {item.attendance_delivery_error}
+            </Text>
+          ) : null}
+
+          {!item.is_attendance_verified && editingPhoneId === item.id && (
+            <View style={styles.resendEditRow}>
+              <TextInput
+                value={phoneDraft}
+                onChangeText={setPhoneDraft}
+                placeholder="05xxxxxxxx"
+                placeholderTextColor={Colors.inkLight}
+                keyboardType="phone-pad"
+                style={styles.resendPhoneInput}
+              />
+              <ThiqaButton
+                title="إرسال"
+                size="sm"
+                loading={resendMut.isPending}
+                onPress={() => resendMut.mutate({ id: item.id, phone: phoneDraft.trim() || undefined })}
+              />
+              <Pressable onPress={() => setEditingPhoneId(null)}>
+                <Ionicons name="close-circle" size={22} color={Colors.inkMuted} />
+              </Pressable>
+            </View>
+          )}
+        </View>
+      )}
+
       <View style={styles.btnRow}>
         <ThiqaButton
           title="مشاركة الرابط"
@@ -141,6 +256,41 @@ export default function AdminProviderInvoicesScreen() {
           />
         )}
 
+        {item.attendance_verification_required && !item.is_attendance_verified && (
+          <>
+            <ThiqaButton
+              title="إعادة إرسال رمز واتساب"
+              icon="logo-whatsapp"
+              size="sm"
+              variant="outline"
+              loading={resendMut.isPending}
+              onPress={() => {
+                setEditingPhoneId(item.id);
+                setPhoneDraft(item.customer_phone || '');
+              }}
+            />
+            <ThiqaButton
+              title={item.is_amount_held ? 'حسم وفك التعليق' : 'تأكيد الحضور إدارياً'}
+              icon="shield-checkmark-outline"
+              size="sm"
+              variant="emerald"
+              loading={confirmAttendanceMut.isPending}
+              onPress={() =>
+                Alert.alert(
+                  'تأكيد الحضور إدارياً',
+                  item.is_amount_held
+                    ? `تأكيد الحضور وفك تعليق مبلغ ${formatSar(item.amount)} لإضافته فوراً إلى محفظة مقدم الخدمة؟`
+                    : `تأكيد حضور مقدم الخدمة للفاتورة ${item.invoice_number} إدارياً؟`,
+                  [
+                    { text: 'إلغاء', style: 'cancel' },
+                    { text: 'تأكيد', onPress: () => confirmAttendanceMut.mutate(item.id) },
+                  ]
+                )
+              }
+            />
+          </>
+        )}
+
         {!item.is_paid && (
           <>
             <ThiqaButton
@@ -152,14 +302,20 @@ export default function AdminProviderInvoicesScreen() {
               onPress={() => checkMut.mutate(item.id)}
             />
             <ThiqaButton
-              title="تأكيد سداد وإيداع"
+              title={
+                item.attendance_verification_required && !item.is_attendance_verified
+                  ? 'تأكيد سداد (مع تعليق)'
+                  : 'تأكيد سداد وإيداع'
+              }
               icon="checkmark-done-outline"
               size="sm"
               loading={confirmMut.isPending}
               onPress={() =>
                 Alert.alert(
-                  'تأكيد السداد وإيداع المحفظة',
-                  `تأكيد سداد الفاتورة ${item.invoice_number} بمبلغ ${formatSar(item.amount)} وإضافتها لمحفظة مقدم الخدمة؟`,
+                  'تأكيد السداد',
+                  item.attendance_verification_required && !item.is_attendance_verified
+                    ? `تأكيد سداد الفاتورة ${item.invoice_number} بمبلغ ${formatSar(item.amount)}؟ سيُحفظ كمبلغ معلق لحين إدخال رمز الحضور.`
+                    : `تأكيد سداد الفاتورة ${item.invoice_number} بمبلغ ${formatSar(item.amount)} وإضافتها لمحفظة مقدم الخدمة؟`,
                   [
                     { text: 'إلغاء', style: 'cancel' },
                     {
@@ -211,6 +367,24 @@ export default function AdminProviderInvoicesScreen() {
                     key={f.value || 'all'}
                     onPress={() => setStatus(f.value)}
                     style={[styles.chip, active && styles.chipActive]}
+                  >
+                    <Text style={[styles.chipTxt, active && styles.chipTxtActive]}>{f.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <View style={styles.filterRow}>
+              {ATTENDANCE_FILTERS.map((f) => {
+                const active = attendanceStatus === f.value;
+                const isDangerChip = f.value === 'overdue_held' || f.value === 'failed_delivery';
+                return (
+                  <Pressable
+                    key={`att-${f.value || 'all'}`}
+                    onPress={() => setAttendanceStatus(f.value)}
+                    style={[
+                      styles.chip,
+                      active && (isDangerChip ? styles.chipDangerActive : styles.chipActive),
+                    ]}
                   >
                     <Text style={[styles.chipTxt, active && styles.chipTxtActive]}>{f.label}</Text>
                   </Pressable>
@@ -282,4 +456,33 @@ const styles = StyleSheet.create({
   subAmt: { fontFamily: Fonts.medium, fontSize: 11.5, color: Colors.inkLight },
   date: { fontFamily: Fonts.medium, fontSize: 11, color: Colors.inkLight },
   btnRow: { flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' },
+  chipDangerActive: { backgroundColor: Colors.danger, borderColor: Colors.danger },
+  attStatusWrap: {
+    marginTop: 6,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
+    gap: 6,
+  },
+  badgeRow: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
+  deliveryErrTxt: { fontFamily: Fonts.bold, fontSize: 11.5, color: Colors.danger },
+  resendEditRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 4,
+  },
+  resendPhoneInput: {
+    flex: 1,
+    minHeight: 38,
+    backgroundColor: Colors.canvasSoft,
+    borderWidth: 1,
+    borderColor: Colors.borderStrong,
+    borderRadius: Radii.md,
+    paddingHorizontal: 10,
+    fontFamily: Fonts.bold,
+    fontSize: 13,
+    color: Colors.ink,
+    textAlign: 'left',
+  },
 });

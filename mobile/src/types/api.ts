@@ -49,6 +49,7 @@ export interface ProviderAccount {
   subscription_days_remaining: number;
   can_operate: boolean;
   wallet_balance: number;
+  held_balance?: number;
   total_earned: number;
   total_settled: number;
   documents: ProviderDocumentInfo[];
@@ -119,6 +120,20 @@ export interface ProviderInvoice {
   status_label: string;
   is_paid: boolean;
   is_wallet_credited: boolean;
+  is_amount_held?: boolean;
+  held_amount?: number;
+  is_held_overdue?: boolean;
+  held_duration_hours?: number;
+  held_duration_label?: string | null;
+  attendance_verification_required?: boolean;
+  is_attendance_verified?: boolean;
+  attendance_status_label?: string | null;
+  attendance_verified_at?: string | null;
+  attendance_code_sent?: boolean;
+  attendance_delivery_status?: 'sent' | 'failed' | 'pending' | null;
+  attendance_delivery_error?: string | null;
+  attendance_retry_count?: number;
+  is_pending_auto_retry?: boolean;
   paid_at: string | null;
   wallet_credited_at: string | null;
   notes: string | null;
@@ -360,4 +375,51 @@ export interface VerifiedContractResult {
     start_date: string | null;
     end_date: string | null;
   };
+}
+
+export interface WhatsAppBridgeStatus {
+  online: boolean;
+  state: 'connected' | 'qr_ready' | 'connecting' | 'disconnected' | 'unauthorized' | 'offline' | string;
+  qr_data_url?: string | null;
+  qr_updated_at?: string | null;
+  connected_phone?: string | null;
+  connected_name?: string | null;
+  last_error?: string | null;
+}
+
+export interface WhatsAppAlertsSummary {
+  gateway: WhatsAppBridgeStatus | null;
+  gateway_disconnected: boolean;
+  gateway_error: string | null;
+  failed_delivery_count: number;
+  pending_retry_count: number;
+  overdue_held_count: number;
+  overdue_held_amount: number;
+  overdue_held_hours: number;
+  has_any_alert: boolean;
+}
+
+export interface WhatsAppSettingsData {
+  driver: string;
+  driver_label: string;
+  message_template: string;
+  local_bridge_url: string;
+  has_local_bridge_secret: boolean;
+  alert_email: string;
+  overdue_held_hours: number;
+}
+
+export interface WhatsAppLogEntry {
+  id: number;
+  invoice_id: number | null;
+  invoice_number: string | null;
+  provider_name: string | null;
+  recipient_phone: string;
+  status: 'sent' | 'failed' | 'pending' | string;
+  status_label: string;
+  triggered_by: string;
+  triggered_by_label: string;
+  provider_message_id: string | null;
+  error_message: string | null;
+  created_at: string;
 }

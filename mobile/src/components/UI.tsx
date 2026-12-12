@@ -103,6 +103,7 @@ interface ThiqaInputProps extends TextInputProps {
   label: string;
   required?: boolean;
   error?: string;
+  hint?: string;
   ltr?: boolean;
   rightIcon?: keyof typeof Ionicons.glyphMap;
 }
@@ -111,6 +112,7 @@ export function ThiqaInput({
   label,
   required,
   error,
+  hint,
   ltr,
   rightIcon,
   style,
@@ -141,7 +143,11 @@ export function ThiqaInput({
           ]}
         />
       </View>
-      {error ? <Text style={styles.inputError}>{error}</Text> : null}
+      {error ? (
+        <Text style={styles.inputError}>{error}</Text>
+      ) : hint ? (
+        <Text style={styles.inputHint}>{hint}</Text>
+      ) : null}
     </View>
   );
 }
@@ -437,6 +443,13 @@ const styles = StyleSheet.create({
     color: Colors.danger,
     marginTop: 4,
     textAlign: 'left',
+  },
+  inputHint: {
+    fontFamily: Fonts.medium,
+    fontSize: 11,
+    color: Colors.inkMuted,
+    marginTop: 4,
+    lineHeight: 16,
   },
   badge: {
     paddingHorizontal: 10,

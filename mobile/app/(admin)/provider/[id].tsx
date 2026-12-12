@@ -447,6 +447,21 @@ export default function AdminProviderDossierScreen() {
           <Text style={styles.boldTxt}>الرصيد الحالي: {formatSar(p.wallet_balance)}</Text>
           <Text style={styles.muted}>المحوّل سابقاً: {formatSar(p.total_settled)}</Text>
         </View>
+        {Number(p.held_balance ?? 0) > 0 && (
+          <View
+            style={{
+              backgroundColor: Colors.warningBg,
+              borderWidth: 1,
+              borderColor: Colors.warningBorder,
+              borderRadius: Radii.md,
+              padding: 10,
+            }}
+          >
+            <Text style={{ fontFamily: Fonts.extraBold, fontSize: 12, color: Colors.warningText }}>
+              مبلغ معلق بانتظار رمز التحقق من الحضور: {formatSar(p.held_balance)}
+            </Text>
+          </View>
+        )}
         {p.wallet_balance > 0 && (
           <>
             <ThiqaInput

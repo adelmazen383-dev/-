@@ -30,7 +30,8 @@ interface NavMenuItem {
     | '/(admin)/wallets'
     | '/(admin)/users'
     | '/(admin)/subscription-settings'
-    | '/(admin)/mail-settings';
+    | '/(admin)/mail-settings'
+    | '/(admin)/whatsapp-settings';
   adminOnly?: boolean;
 }
 
@@ -74,6 +75,13 @@ const ADMIN_HUB_ITEMS: NavMenuItem[] = [
     subtitle: 'تهيئة خادم البريد وإرسال رسالة اختبار مباشرة',
     icon: 'mail-outline',
     route: '/(admin)/mail-settings',
+    adminOnly: true,
+  },
+  {
+    title: 'بوابة الواتساب التلقائية والتحقق',
+    subtitle: 'مسح رمز QR، تنبيهات الانقطاع، مهلة المبالغ المعلقة وسجل الإرسال',
+    icon: 'logo-whatsapp',
+    route: '/(admin)/whatsapp-settings',
     adminOnly: true,
   },
 ];

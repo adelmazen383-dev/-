@@ -70,6 +70,17 @@ export default function AdminWalletsScreen() {
     onError: (err) => Alert.alert('خطأ', extractApiError(err)),
   });
 
+  const confirmAttendanceMut = useMutation({
+    mutationFn: (invoiceId: number) => adminApi.providerInvoiceConfirmAttendance(invoiceId),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['admin-wallets'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-provider-invoices'] });
+      Alert.alert('تم فك التعليق', res.message);
+    },
+    onError: (err) => Alert.alert('خطأ', extractApiError(err)),
+  });
+
   if (isLoading) {
     return (
       <ScrollView contentContainerStyle={styles.container}>
@@ -111,17 +122,97 @@ export default function AdminWalletsScreen() {
 
         <View style={styles.heroGrid}>
           <View style={styles.heroStat}>
-            <Text style={styles.heroStatLabel}>إجمالي الأرباح المكتسبة</Text>
-            <Text style={styles.heroStatVal}>{formatSar(data.totals.total_earned)}</Text>
+            <Text style={styles.heroStatLabel}>مبالغ معلقة (بانتظار الرمز)</Text>
+            <Text style={[styles.heroStatVal, { color: Colors.goldChampagne }]}>
+              {formatSar(data.totals.total_held ?? 0)}
+            </Text>
+            <Text style={styles.heroStatSub}>
+              {data.totals.held_count ?? 0} فاتورة
+              {(data.totals.overdue_held_count ?? 0) > 0
+                ? ` · منها ${data.totals.overdue_held_count} متأخرة`
+                : ''}
+            </Text>
           </View>
           <View style={styles.heroStat}>
             <Text style={styles.heroStatLabel}>إجمالي التحويلات المسوّاة</Text>
             <Text style={[styles.heroStatVal, { color: Colors.emerald400 }]}>
               {formatSar(data.totals.total_settled)}
             </Text>
+            <Text style={styles.heroStatSub}>الأرباح: {formatSar(data.totals.total_earned)}</Text>
           </View>
         </View>
       </LinearGradient>
+
+      {/* Held Paid Invoices Awaiting Attendance Code */}
+      {(data.held_invoices || []).length > 0 && (
+        <View style={{ gap: 10 }}>
+          <SectionHeader
+            title={`مبالغ معلقة بانتظار رمز الحضور (${data.totals.held_count ?? data.held_invoices!.length})`}
+            actionLabel="تصفية المتأخرة"
+            onAction={() =>
+              router.push({
+                pathname: '/(admin)/provider-invoices',
+                params: { attendance_status: 'overdue_held' },
+              })
+            }
+          />
+          {data.held_invoices!.map((hInv) => (
+            <View
+              key={hInv.id}
+              style={[
+                styles.card,
+                hInv.is_held_overdue
+                  ? { borderColor: Colors.danger, backgroundColor: Colors.dangerBg }
+                  : { borderColor: Colors.warningBorder, backgroundColor: Colors.warningBg },
+              ]}
+            >
+              <View style={styles.rowBetween}>
+                <Text style={styles.cardTitle}>{hInv.invoice_number}</Text>
+                <StatusBadge
+                  label={
+                    hInv.is_held_overdue
+                      ? `متأخر (${hInv.held_duration_label || '+48 س'})`
+                      : hInv.held_duration_label || 'مبلغ معلق'
+                  }
+                  tone={hInv.is_held_overdue ? 'danger' : 'warning'}
+                />
+              </View>
+              <Text style={styles.cardSub}>
+                {hInv.provider?.business_name || '—'} · العميل: {hInv.customer_name} ({hInv.customer_phone})
+              </Text>
+              <View style={styles.rowBetween}>
+                <Text
+                  style={[
+                    styles.balanceVal,
+                    { color: hInv.is_held_overdue ? Colors.danger : Colors.warningText },
+                  ]}
+                >
+                  {formatSar(hInv.amount)}
+                </Text>
+                <ThiqaButton
+                  title="حسم وفك التعليق"
+                  size="sm"
+                  variant={hInv.is_held_overdue ? 'danger' : 'emerald'}
+                  loading={confirmAttendanceMut.isPending}
+                  onPress={() =>
+                    Alert.alert(
+                      'تأكيد الحضور وفك التعليق',
+                      `تأكيد الحضور إدارياً وفك تعليق ${formatSar(hInv.amount)} وإضافته لمحفظة مقدم الخدمة؟`,
+                      [
+                        { text: 'إلغاء', style: 'cancel' },
+                        {
+                          text: 'تأكيد وفك التعليق',
+                          onPress: () => confirmAttendanceMut.mutate(hInv.id),
+                        },
+                      ]
+                    )
+                  }
+                />
+              </View>
+            </View>
+          ))}
+        </View>
+      )}
 
       {/* Active Settlement Form */}
       {settlingProvider && (
@@ -282,6 +373,7 @@ const styles = StyleSheet.create({
   },
   heroStatLabel: { fontFamily: Fonts.semiBold, fontSize: 11, color: '#cbd5e1' },
   heroStatVal: { fontFamily: Fonts.black, fontSize: 15, color: Colors.white },
+  heroStatSub: { fontFamily: Fonts.medium, fontSize: 10.5, color: '#cbd5e1' },
   formHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
   formTitle: { fontFamily: Fonts.black, fontSize: 15, color: Colors.emerald900, flex: 1 },
   bankInfo: { fontFamily: Fonts.semiBold, fontSize: 12.5, color: Colors.inkMuted, marginBottom: 12, lineHeight: 20 },

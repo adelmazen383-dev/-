@@ -1,8 +1,9 @@
 import React from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import { adminApi } from '../../src/api/endpoints';
 import { DashboardSkeleton } from '../../src/components/Skeleton';
 import {
@@ -19,10 +20,32 @@ import { extractApiError, formatDateTime, formatSar } from '../../src/utils/form
 
 export default function AdminDashboardScreen() {
   const router = useRouter();
+  const queryClient = useQueryClient();
 
   const { data, isLoading, isRefetching, error, refetch } = useQuery({
     queryKey: ['admin-dashboard'],
     queryFn: adminApi.dashboard,
+  });
+
+  const resendMut = useMutation({
+    mutationFn: (invoiceId: number) => adminApi.providerInvoiceResendAttendanceCode(invoiceId),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-provider-invoices'] });
+      Alert.alert('إعادة إرسال الرمز', res.message);
+    },
+    onError: (err) => Alert.alert('فشل الإرسال', extractApiError(err)),
+  });
+
+  const confirmAttendanceMut = useMutation({
+    mutationFn: (invoiceId: number) => adminApi.providerInvoiceConfirmAttendance(invoiceId),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-provider-invoices'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-wallets'] });
+      Alert.alert('تم حسم الفاتورة', res.message);
+    },
+    onError: (err) => Alert.alert('خطأ', extractApiError(err)),
   });
 
   if (isLoading) {
@@ -41,7 +64,15 @@ export default function AdminDashboardScreen() {
     );
   }
 
-  const { core, providers_overview, recent_invoices, recent_contracts } = data;
+  const {
+    core,
+    providers_overview,
+    whatsapp_alerts,
+    overdue_held_invoices,
+    recent_invoices,
+    recent_contracts,
+  } = data;
+  const overdueList = overdue_held_invoices || [];
 
   return (
     <ScrollView
@@ -50,6 +81,50 @@ export default function AdminDashboardScreen() {
         <RefreshControl refreshing={isRefetching} onRefresh={() => { void refetch(); }} tintColor={Colors.emerald700} />
       }
     >
+      {/* Operational Alerts: Gateway Disconnect, Failed Delivery & Overdue Held Balances */}
+      {whatsapp_alerts?.gateway_disconnected && (
+        <TouchableOpacity
+          activeOpacity={0.85}
+          style={styles.alertRed}
+          onPress={() => router.push('/(admin)/whatsapp-settings')}
+        >
+          <Ionicons name="warning" size={22} color={Colors.danger} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.alertRedTitle}>تنبيه عاجل: بوابة الواتساب غير متصلة!</Text>
+            <Text style={styles.alertRedSub}>
+              {whatsapp_alerts.gateway_error || 'اضغط هنا لمسح رمز QR وإعادة ربط واتساب الإدارة فوراً.'}
+            </Text>
+          </View>
+          <Ionicons name="chevron-back" size={18} color={Colors.danger} />
+        </TouchableOpacity>
+      )}
+
+      {(whatsapp_alerts?.failed_delivery_count ?? 0) > 0 && (
+        <TouchableOpacity
+          activeOpacity={0.85}
+          style={styles.alertRose}
+          onPress={() =>
+            router.push({
+              pathname: '/(admin)/provider-invoices',
+              params: { attendance_status: 'failed_delivery' },
+            })
+          }
+        >
+          <Ionicons name="alert-circle-outline" size={20} color={Colors.danger} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.alertRedTitle}>
+              فشل إرسال رمز واتساب لـ {whatsapp_alerts!.failed_delivery_count} فاتورة
+            </Text>
+            {(whatsapp_alerts?.pending_retry_count ?? 0) > 0 && (
+              <Text style={styles.alertRedSub}>
+                ({whatsapp_alerts!.pending_retry_count} مجدولة لإعادة المحاولة التلقائية)
+              </Text>
+            )}
+          </View>
+          <Ionicons name="chevron-back" size={18} color={Colors.danger} />
+        </TouchableOpacity>
+      )}
+
       <LinearGradient colors={[Colors.emerald900, Colors.obsidian]} style={styles.hero}>
         <Text style={styles.heroTag}>منصة ثقة · لوحة الإدارة التنفيذية</Text>
         <Text style={styles.heroAmount}>{formatSar(core.paid_invoice_volume)}</Text>
@@ -95,15 +170,104 @@ export default function AdminDashboardScreen() {
               label="رصيد المحافظ المستحق"
               value={formatSar(providers_overview.total_wallet_owed)}
               sub={`محوّل: ${formatSar(providers_overview.total_settled)}`}
-              accentColor={Colors.warning}
+              accentColor={Colors.emerald700}
+              onPress={() => router.push('/(admin)/wallets')}
             />
           </View>
-          <ThiqaButton
-            title="إدارة مقدمي الخدمات واعتماد KYC والمحافظ"
-            icon="storefront-outline"
-            size="sm"
-            onPress={() => router.push('/(admin)/providers')}
-          />
+          {Number(providers_overview.total_held_balance ?? 0) > 0 && (
+            <View style={styles.heldSummaryRow}>
+              <Text style={styles.heldSummaryTxt}>
+                مبالغ معلقة برمز الحضور: {formatSar(providers_overview.total_held_balance)} (
+                {providers_overview.held_invoices_count ?? 0} فاتورة)
+                {(providers_overview.overdue_held_count ?? 0) > 0
+                  ? ` · متأخرة: ${providers_overview.overdue_held_count}`
+                  : ''}
+              </Text>
+            </View>
+          )}
+          <View style={styles.row}>
+            <ThiqaButton
+              title="المزودون والمحافظ"
+              icon="storefront-outline"
+              size="sm"
+              onPress={() => router.push('/(admin)/providers')}
+              style={{ flex: 1 }}
+            />
+            <ThiqaButton
+              title="بوابة الواتساب"
+              icon="logo-whatsapp"
+              size="sm"
+              variant="outline"
+              onPress={() => router.push('/(admin)/whatsapp-settings')}
+              style={{ flex: 1 }}
+            />
+          </View>
+        </ThiqaCard>
+      )}
+
+      {/* Overdue Held Balances Dispute / Aging Monitor */}
+      {overdueList.length > 0 && (
+        <ThiqaCard style={styles.overdueCard}>
+          <View style={styles.rowBetween}>
+            <Text style={styles.overdueTitle}>
+              مبالغ معلقة متأخرة (+{providers_overview?.overdue_held_hours ?? 48} س)
+            </Text>
+            <TouchableOpacity
+              onPress={() =>
+                router.push({
+                  pathname: '/(admin)/provider-invoices',
+                  params: { attendance_status: 'overdue_held' },
+                })
+              }
+            >
+              <Text style={styles.overdueLink}>عرض الكل ←</Text>
+            </TouchableOpacity>
+          </View>
+          {overdueList.map((ovInv) => (
+            <View key={ovInv.id} style={styles.overdueItem}>
+              <View style={styles.rowBetween}>
+                <Text style={styles.itemTitle}>{ovInv.invoice_number}</Text>
+                <StatusBadge
+                  label={ovInv.held_duration_label || 'متأخرة'}
+                  tone="danger"
+                />
+              </View>
+              <Text style={styles.itemSub}>
+                {ovInv.provider?.business_name || '—'} · العميل: {ovInv.customer_name} ({ovInv.customer_phone})
+              </Text>
+              <Text style={styles.overdueAmt}>{formatSar(ovInv.amount)}</Text>
+              <View style={styles.row}>
+                <ThiqaButton
+                  title="إعادة إرسال الرمز"
+                  size="sm"
+                  variant="outline"
+                  loading={resendMut.isPending}
+                  onPress={() => resendMut.mutate(ovInv.id)}
+                  style={{ flex: 1 }}
+                />
+                <ThiqaButton
+                  title="حسم وفك التعليق"
+                  size="sm"
+                  variant="emerald"
+                  loading={confirmAttendanceMut.isPending}
+                  onPress={() =>
+                    Alert.alert(
+                      'تأكيد الحضور وفك التعليق',
+                      `تأكيد حضور مقدم الخدمة إدارياً وفك تعليق ${formatSar(ovInv.amount)} لإضافته إلى المحفظة؟`,
+                      [
+                        { text: 'إلغاء', style: 'cancel' },
+                        {
+                          text: 'تأكيد وفك التعليق',
+                          onPress: () => confirmAttendanceMut.mutate(ovInv.id),
+                        },
+                      ]
+                    )
+                  }
+                  style={{ flex: 1 }}
+                />
+              </View>
+            </View>
+          ))}
         </ThiqaCard>
       )}
 
@@ -171,4 +335,52 @@ const styles = StyleSheet.create({
   itemTitle: { fontFamily: Fonts.extraBold, fontSize: 13.5, color: Colors.ink },
   itemSub: { fontFamily: Fonts.medium, fontSize: 11.5, color: Colors.inkMuted, marginTop: 2 },
   itemAmt: { fontFamily: Fonts.black, fontSize: 14, color: Colors.emerald700 },
+  alertRed: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: Colors.dangerBg,
+    borderWidth: 1.5,
+    borderColor: Colors.danger,
+    borderRadius: Radii.lg,
+    padding: 13,
+  },
+  alertRose: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: Colors.dangerBg,
+    borderWidth: 1,
+    borderColor: Colors.dangerBorder,
+    borderRadius: Radii.lg,
+    padding: 12,
+  },
+  alertRedTitle: { fontFamily: Fonts.black, fontSize: 13, color: Colors.danger },
+  alertRedSub: { fontFamily: Fonts.semiBold, fontSize: 11.5, color: Colors.inkSecondary, marginTop: 2 },
+  heldSummaryRow: {
+    backgroundColor: Colors.warningBg,
+    borderWidth: 1,
+    borderColor: Colors.warningBorder,
+    borderRadius: Radii.md,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  heldSummaryTxt: { fontFamily: Fonts.extraBold, fontSize: 12, color: Colors.warningText },
+  overdueCard: {
+    backgroundColor: Colors.dangerBg,
+    borderWidth: 1.5,
+    borderColor: Colors.dangerBorder,
+    gap: 10,
+  },
+  overdueTitle: { fontFamily: Fonts.black, fontSize: 13.5, color: Colors.danger, flex: 1 },
+  overdueLink: { fontFamily: Fonts.extraBold, fontSize: 12, color: Colors.danger },
+  overdueItem: {
+    backgroundColor: Colors.white,
+    borderWidth: 1,
+    borderColor: Colors.dangerBorder,
+    borderRadius: Radii.md,
+    padding: 12,
+    gap: 6,
+  },
+  overdueAmt: { fontFamily: Fonts.black, fontSize: 15, color: Colors.danger },
 });

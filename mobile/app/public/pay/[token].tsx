@@ -107,6 +107,19 @@ export default function PublicProviderInvoicePayScreen() {
     >
       <LuxuryInvoiceView invoice={invoice} />
 
+      {/* Customer Attendance Code Protection Notice (Zero Code Exposure) */}
+      {invoice.attendance_verification_required && !invoice.is_attendance_verified && (
+        <View style={styles.protectionNotice}>
+          <Ionicons name="shield-checkmark" size={22} color={Colors.emerald800} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.protectionTitle}>حماية العميل — ضمان حضور مقدم الخدمة</Text>
+            <Text style={styles.protectionText}>
+              أرسلت إدارة منصة ثقة رمز تحقق سري مكون من 6 أرقام إلى رقم الواتساب الخاص بك. يُرجى الاحتفاظ بالرمز وعدم مشاركته مع مقدم الخدمة إلا عند حضوره الفعلي وتقديم الخدمة — حتى بعد السداد يبقى المبلغ محفوظاً لدى الإدارة حتى تأكيد الحضور.
+            </Text>
+          </View>
+        </View>
+      )}
+
       {invoice.is_paid ? (
         <View style={styles.paidBanner}>
           <Ionicons name="checkmark-circle" size={36} color={Colors.emerald700} />
@@ -194,4 +207,22 @@ const styles = StyleSheet.create({
   methodBadgeText: { fontFamily: Fonts.bold, fontSize: 10.5, color: Colors.goldChampagne },
   methodPrice: { fontFamily: Fonts.black, fontSize: 19, color: Colors.emerald700, marginTop: 4 },
   methodSub: { fontFamily: Fonts.medium, fontSize: 11.5, color: Colors.inkMuted },
+  protectionNotice: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    backgroundColor: Colors.emerald50,
+    borderWidth: 1.5,
+    borderColor: Colors.emerald200,
+    borderRadius: Radii.lg,
+    padding: 14,
+  },
+  protectionTitle: { fontFamily: Fonts.black, fontSize: 13.5, color: Colors.emerald900 },
+  protectionText: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 12,
+    color: Colors.emerald800,
+    marginTop: 4,
+    lineHeight: 19,
+  },
 });

@@ -190,6 +190,25 @@ export default function ProviderDashboardScreen() {
       )}
 
       {/* 4 Financial & Invoice Metrics */}
+      {Number(metrics.held_balance ?? 0) > 0 && (
+        <TouchableOpacity
+          activeOpacity={0.85}
+          style={styles.heldBanner}
+          onPress={() => router.push('/(provider)/wallet')}
+        >
+          <Ionicons name="lock-closed" size={20} color={Colors.warningText} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.heldBannerTitle}>
+              مبالغ معلقة بانتظار رمز الحضور: {formatSar(metrics.held_balance)}
+            </Text>
+            <Text style={styles.heldBannerSub}>
+              لديك {metrics.held_invoices ?? 0} فاتورة مدفوعة — اضغط هنا لإدخال رمز التحقق من العميل وفك التعليق فوراً
+            </Text>
+          </View>
+          <Ionicons name="chevron-back" size={18} color={Colors.warningText} />
+        </TouchableOpacity>
+      )}
+
       <View style={styles.metricsRow}>
         <MetricTile
           label="رصيد المحفظة الحالي"
@@ -297,6 +316,8 @@ export default function ProviderDashboardScreen() {
                   <Text style={styles.invAmount}>{formatSar(inv.amount)}</Text>
                   {inv.is_wallet_credited ? (
                     <Text style={styles.creditedTag}>أُضيفت للمحفظة</Text>
+                  ) : inv.is_amount_held ? (
+                    <Text style={styles.heldTag}>مبلغ معلق — أدخل الرمز</Text>
                   ) : null}
                 </View>
               </TouchableOpacity>
@@ -419,4 +440,17 @@ const styles = StyleSheet.create({
   invDate: { fontFamily: Fonts.medium, fontSize: 11, color: Colors.inkLight, marginTop: 2 },
   invAmount: { fontFamily: Fonts.black, fontSize: 14, color: Colors.ink },
   creditedTag: { fontFamily: Fonts.bold, fontSize: 10.5, color: Colors.emerald700, marginTop: 2 },
+  heldTag: { fontFamily: Fonts.extraBold, fontSize: 10.5, color: Colors.warningText, marginTop: 2 },
+  heldBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: Colors.warningBg,
+    borderWidth: 1.5,
+    borderColor: Colors.warningBorder,
+    borderRadius: Radii.lg,
+    padding: 13,
+  },
+  heldBannerTitle: { fontFamily: Fonts.black, fontSize: 13, color: Colors.warningText },
+  heldBannerSub: { fontFamily: Fonts.semiBold, fontSize: 11, color: Colors.inkSecondary, marginTop: 2 },
 });
