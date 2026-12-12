@@ -83,6 +83,7 @@ class MobileApiPresenter
             'subscription_days_remaining' => $provider->subscriptionDaysRemaining(),
             'can_operate'                 => $provider->canOperate(),
             'wallet_balance'              => round((float) $provider->wallet_balance, 2),
+            'held_balance'                => $provider->heldBalance(),
             'total_earned'                => round((float) $provider->total_earned, 2),
             'total_settled'               => round((float) $provider->total_settled, 2),
             'documents'                   => $docs,
@@ -91,7 +92,7 @@ class MobileApiPresenter
         ];
     }
 
-    public static function providerInvoice(ProviderInvoice $invoice, bool $includeProvider = false): array
+    public static function providerInvoice(ProviderInvoice $invoice, bool $includeProvider = false, bool $includeAdminMeta = false): array
     {
         $waPhone = preg_replace('/[^0-9]/', '', (string) $invoice->customer_phone);
         if (str_starts_with($waPhone, '05')) {
@@ -132,6 +133,20 @@ class MobileApiPresenter
             'status_label'           => $invoice->statusLabel(),
             'is_paid'                => $invoice->isPaid(),
             'is_wallet_credited'     => $invoice->isWalletCredited(),
+            'is_amount_held'         => $invoice->isAmountHeld(),
+            'held_amount'            => $invoice->heldAmount(),
+            'is_held_overdue'        => $invoice->isHeldOverdue(),
+            'held_duration_hours'    => $invoice->heldDurationHours(),
+            'held_duration_label'    => $invoice->isAmountHeld() ? $invoice->heldDurationLabel() : null,
+            'attendance_verification_required' => $invoice->requiresAttendanceVerification(),
+            'is_attendance_verified' => $invoice->isAttendanceVerified(),
+            'attendance_status_label'=> $invoice->attendanceStatusLabel(),
+            'attendance_verified_at' => $invoice->attendance_verified_at?->toIso8601String(),
+            'attendance_code_sent'   => $invoice->attendance_code_delivery_status === 'sent',
+            'attendance_delivery_status' => $invoice->attendance_code_delivery_status,
+            'attendance_delivery_error'  => $includeAdminMeta ? $invoice->attendance_code_delivery_error : null,
+            'attendance_retry_count' => $includeAdminMeta ? (int) ($invoice->attendance_code_retry_count ?? 0) : 0,
+            'is_pending_auto_retry'  => $includeAdminMeta ? $invoice->isPendingAutoRetry() : false,
             'paid_at'                => $invoice->paid_at?->toIso8601String(),
             'wallet_credited_at'     => $invoice->wallet_credited_at?->toIso8601String(),
             'notes'                  => $invoice->notes,

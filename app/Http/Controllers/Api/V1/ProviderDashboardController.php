@@ -28,7 +28,9 @@ class ProviderDashboardController extends Controller
         $agg = $provider->invoices()->selectRaw("
             COUNT(*) as total,
             SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) as paid,
-            SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending
+            SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending,
+            COALESCE(SUM(CASE WHEN status = 'paid' AND attendance_verification_required = 1 AND wallet_credited_at IS NULL THEN amount ELSE 0 END), 0) as held_balance,
+            SUM(CASE WHEN status = 'paid' AND attendance_verification_required = 1 AND wallet_credited_at IS NULL THEN 1 ELSE 0 END) as held_count
         ")->first();
 
         $recentInvoices = $provider->invoices()->latest()->take(6)->get()
@@ -52,6 +54,8 @@ class ProviderDashboardController extends Controller
             'provider'               => MobileApiPresenter::provider($provider),
             'metrics'                => [
                 'wallet_balance'   => round((float) $provider->wallet_balance, 2),
+                'held_balance'     => round((float) ($agg->held_balance ?? 0), 2),
+                'held_invoices'    => (int) ($agg->held_count ?? 0),
                 'total_earned'     => round((float) $provider->total_earned, 2),
                 'total_settled'    => round((float) $provider->total_settled, 2),
                 'total_invoices'   => (int) ($agg->total ?? 0),
@@ -77,15 +81,26 @@ class ProviderDashboardController extends Controller
             ->latest()
             ->paginate($perPage);
 
+        $heldBalance  = $provider->heldBalance();
+        $heldInvoices = $provider->invoices()
+            ->heldBalance()
+            ->latest('paid_at')
+            ->get()
+            ->map(fn ($inv) => MobileApiPresenter::providerInvoice($inv))
+            ->values();
+
         return response()->json([
             'summary' => [
                 'wallet_balance'    => round((float) $provider->wallet_balance, 2),
+                'held_balance'      => $heldBalance,
+                'held_invoices_count' => $heldInvoices->count(),
                 'total_earned'      => round((float) $provider->total_earned, 2),
                 'total_settled'     => round((float) $provider->total_settled, 2),
                 'bank_name'         => $provider->bank_name,
                 'bank_account_name' => $provider->bank_account_name,
                 'iban'              => $provider->iban,
             ],
+            'held_invoices' => $heldInvoices,
             'transactions' => $paginator->getCollection()
                 ->map(fn ($tx) => MobileApiPresenter::walletTransaction($tx))
                 ->values(),

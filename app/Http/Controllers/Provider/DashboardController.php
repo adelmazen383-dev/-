@@ -20,13 +20,15 @@ class DashboardController extends Controller
         /** @var ServiceProvider $provider */
         $provider = Auth::guard('provider')->user();
 
-        $totalInvoices   = $provider->invoices()->count();
-        $paidInvoices    = $provider->invoices()->where('status', 'paid')->count();
-        $pendingInvoices = $provider->invoices()->where('status', 'pending')->count();
-        $recentInvoices  = $provider->invoices()->latest()->take(6)->get();
-        $recentTx        = $provider->walletTransactions()->latest()->take(5)->get();
-        $subConfig       = ProviderSubscriptionConfigService::getConfig();
-        $waSubscribeUrl  = ProviderSubscriptionConfigService::buildSubscribeWhatsAppUrl($provider);
+        $totalInvoices     = $provider->invoices()->count();
+        $paidInvoices      = $provider->invoices()->where('status', 'paid')->count();
+        $pendingInvoices   = $provider->invoices()->where('status', 'pending')->count();
+        $heldBalance       = $provider->heldBalance();
+        $heldInvoicesCount = $provider->heldInvoicesCount();
+        $recentInvoices    = $provider->invoices()->latest()->take(6)->get();
+        $recentTx          = $provider->walletTransactions()->latest()->take(5)->get();
+        $subConfig         = ProviderSubscriptionConfigService::getConfig();
+        $waSubscribeUrl    = ProviderSubscriptionConfigService::buildSubscribeWhatsAppUrl($provider);
         $pendingApprovalOrder = $provider->subscriptionOrders()
             ->where('status', ProviderSubscriptionOrder::STATUS_PAID_PENDING_APPROVAL)
             ->latest()
@@ -37,6 +39,8 @@ class DashboardController extends Controller
             'totalInvoices',
             'paidInvoices',
             'pendingInvoices',
+            'heldBalance',
+            'heldInvoicesCount',
             'recentInvoices',
             'recentTx',
             'subConfig',
@@ -74,12 +78,18 @@ class DashboardController extends Controller
         /** @var ServiceProvider $provider */
         $provider = Auth::guard('provider')->user();
 
+        $heldBalance  = $provider->heldBalance();
+        $heldInvoices = $provider->invoices()
+            ->heldBalance()
+            ->latest('paid_at')
+            ->get();
+
         $transactions = $provider->walletTransactions()
             ->with('invoice')
             ->latest()
             ->paginate(20);
 
-        return view('provider.wallet', compact('provider', 'transactions'));
+        return view('provider.wallet', compact('provider', 'heldBalance', 'heldInvoices', 'transactions'));
     }
 
     public function profile()

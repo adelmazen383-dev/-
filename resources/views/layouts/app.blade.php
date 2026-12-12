@@ -429,10 +429,14 @@
 
             @php
                 $pendingAccountsCount = \Illuminate\Support\Facades\Cache::remember('admin.pending_accounts_count', 120, function () {
-                    return \Illuminate\Support\Facades\Schema::hasColumn('service_providers', 'approval_status')
-                        ? \App\Models\ServiceProvider::where('approval_status', 'pending')->count()
-                        : 0;
+                    try {
+                        return \App\Models\ServiceProvider::where('approval_status', 'pending')->count();
+                    } catch (\Throwable $e) {
+                        return 0;
+                    }
                 });
+                $waAlerts = app(\App\Services\WhatsAppHealthMonitorService::class)->getAdminAlertSummary();
+                $invoiceAlertBadge = (int) ($waAlerts['failed_delivery_count'] ?? 0) + (int) ($waAlerts['overdue_held_count'] ?? 0);
             @endphp
             <a href="{{ route('admin.providers.dashboard') }}" class="sidebar-link {{ request()->routeIs('admin.providers.dashboard') ? 'active' : '' }}">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
@@ -449,7 +453,10 @@
 
             <a href="{{ route('admin.providers.invoices.index') }}" class="sidebar-link {{ request()->routeIs('admin.providers.invoices.*') ? 'active' : '' }}">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z"/></svg>
-                فواتير مقدمي الخدمات
+                <span class="flex-1">فواتير مقدمي الخدمات</span>
+                @if($invoiceAlertBadge > 0)
+                    <span class="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black leading-none">{{ $invoiceAlertBadge }}</span>
+                @endif
             </a>
 
             <a href="{{ route('admin.providers.wallets.index') }}" class="sidebar-link {{ request()->routeIs('admin.providers.wallets.*') ? 'active' : '' }}">
@@ -465,6 +472,16 @@
             <a href="{{ route('admin.providers.mail.index') }}" class="sidebar-link {{ request()->routeIs('admin.providers.mail.*') ? 'active' : '' }}">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
                 إعدادات البريد و OTP
+            </a>
+
+            <a href="{{ route('admin.providers.whatsapp.index') }}" class="sidebar-link {{ request()->routeIs('admin.providers.whatsapp.*') ? 'active' : '' }}">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
+                <span class="flex-1">إعدادات الواتساب والتحقق</span>
+                @if(!empty($waAlerts['gateway_disconnected']))
+                    <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse shrink-0" title="بوابة الواتساب غير متصلة"></span>
+                @elseif(($waAlerts['failed_delivery_count'] ?? 0) > 0)
+                    <span class="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black leading-none">{{ $waAlerts['failed_delivery_count'] }}</span>
+                @endif
             </a>
             @endcan
 
@@ -543,6 +560,67 @@
                     <span>{{ session('error') }}</span>
                 </div>
             @endif
+            @if(session('warning'))
+                <div class="alert" style="background:#fffbeb; border:1px solid #fde68a; color:#92400e;">
+                    <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                    <span>{{ session('warning') }}</span>
+                </div>
+            @endif
+
+            @can('manageUsers', App\Models\Contract::class)
+                @php
+                    $waAlerts = $waAlerts ?? app(\App\Services\WhatsAppHealthMonitorService::class)->getAdminAlertSummary();
+                @endphp
+
+                <!-- Live Red Alert Banner: WhatsApp Gateway Disconnected / Offline -->
+                <div id="global-wa-gateway-alert"
+                     class="{{ !empty($waAlerts['gateway_disconnected']) ? '' : 'hidden' }} mb-3 rounded-xl border-2 border-rose-400 bg-rose-50 px-4 py-3 text-rose-950 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div class="flex items-start sm:items-center gap-2.5 min-w-0">
+                        <span class="w-3 h-3 rounded-full bg-rose-600 animate-pulse shrink-0 mt-1 sm:mt-0"></span>
+                        <div class="text-xs sm:text-[13px] leading-snug">
+                            <strong class="font-black text-rose-900">تنبيه عاجل: بوابة الواتساب التلقائية غير متصلة حالياً!</strong>
+                            <span id="global-wa-gateway-alert-msg" class="text-rose-800 font-semibold block sm:inline sm:mr-1">
+                                {{ $waAlerts['gateway_error'] ?: 'لن تصل رموز التحقق من الحضور للعملاء حتى إعادة ربط رقم واتساب الإدارة.' }}
+                            </span>
+                        </div>
+                    </div>
+                    <a href="{{ route('admin.providers.whatsapp.index') }}" class="btn btn-rose btn-sm shrink-0 whitespace-nowrap">
+                        إعادة الربط / مسح QR ←
+                    </a>
+                </div>
+
+                @if(($waAlerts['failed_delivery_count'] ?? 0) > 0)
+                    <div class="mb-3 rounded-xl border border-rose-300 bg-rose-50/90 px-4 py-2.5 text-rose-950 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 text-xs sm:text-[13px]">
+                            <svg class="w-4 h-4 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            <span>
+                                <strong class="font-black">فشل إرسال رمز واتساب لـ {{ $waAlerts['failed_delivery_count'] }} فاتورة</strong>
+                                @if(($waAlerts['pending_retry_count'] ?? 0) > 0)
+                                    <span class="text-rose-800 font-semibold">({{ $waAlerts['pending_retry_count'] }} مجدولة لإعادة المحاولة التلقائية)</span>
+                                @endif
+                            </span>
+                        </div>
+                        <a href="{{ route('admin.providers.invoices.index', ['attendance_status' => 'failed_delivery']) }}" class="btn btn-rose btn-sm shrink-0 whitespace-nowrap">
+                            مراجعة وإعادة الإرسال ←
+                        </a>
+                    </div>
+                @endif
+
+                @if(($waAlerts['overdue_held_count'] ?? 0) > 0)
+                    <div class="mb-3 rounded-xl border border-amber-400 bg-amber-50 px-4 py-2.5 text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 text-xs sm:text-[13px]">
+                            <svg class="w-4 h-4 text-amber-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            <span>
+                                <strong class="font-black">مبالغ معلقة متأخرة (+{{ $waAlerts['overdue_held_hours'] }} ساعة):</strong>
+                                <span class="font-bold">{{ $waAlerts['overdue_held_count'] }} فاتورة بإجمالي {{ number_format((float) $waAlerts['overdue_held_amount'], 2) }} ر.س بانتظار الحسم</span>
+                            </span>
+                        </div>
+                        <a href="{{ route('admin.providers.invoices.index', ['attendance_status' => 'overdue_held']) }}" class="btn btn-ghost btn-sm border-amber-300 bg-white text-amber-950 shrink-0 whitespace-nowrap">
+                            متابعة وحسم المتأخرة ←
+                        </a>
+                    </div>
+                @endif
+            @endcan
 
             <div id="thiqa-page-skeleton" class="hidden" aria-hidden="true">
                 <x-skeleton variant="page" :rows="5" />
@@ -559,6 +637,37 @@
             document.getElementById('mobile-overlay').classList.toggle('open');
         }
     </script>
+    @can('manageUsers', App\Models\Contract::class)
+        @if(!request()->routeIs('admin.providers.whatsapp.*'))
+            <script>
+                (function () {
+                    const STORAGE_KEY = 'thiqa_wa_health_last_check';
+                    const now = Date.now();
+                    const lastCheck = parseInt(sessionStorage.getItem(STORAGE_KEY) || '0', 10);
+                    if (lastCheck && (now - lastCheck) < 45000) return;
+                    sessionStorage.setItem(STORAGE_KEY, String(now));
+
+                    fetch(@json(route('admin.providers.whatsapp.bridge-status')), {
+                        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                        credentials: 'same-origin',
+                    })
+                        .then((r) => r.ok ? r.json() : null)
+                        .then((data) => {
+                            const banner = document.getElementById('global-wa-gateway-alert');
+                            const msgEl = document.getElementById('global-wa-gateway-alert-msg');
+                            if (!banner || !data) return;
+                            if (!data.online || data.state !== 'connected') {
+                                if (msgEl && data.last_error) msgEl.textContent = data.last_error;
+                                banner.classList.remove('hidden');
+                            } else {
+                                banner.classList.add('hidden');
+                            }
+                        })
+                        .catch(() => {});
+                })();
+            </script>
+        @endif
+    @endcan
     @stack('scripts')
 </body>
 </html>

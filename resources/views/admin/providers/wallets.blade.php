@@ -4,10 +4,20 @@
     <div class="space-y-6">
         <!-- Compact Unified Financial Totals Bar -->
         <div class="bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
-            <div class="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 divide-slate-100">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-slate-100">
                 <div class="px-4 py-3.5 sm:border-l border-slate-100">
-                    <div class="text-[11.5px] font-bold text-slate-500">أرصدة المحافظ المستحقة حالياً</div>
-                    <div class="text-xl font-black text-amber-700 mt-0.5 tabular-nums">{{ number_format($totalOwed, 2) }} <span class="text-xs text-slate-400">ر.س</span></div>
+                    <div class="text-[11.5px] font-bold text-slate-500">أرصدة المحافظ الجاهزة للتحويل</div>
+                    <div class="text-xl font-black text-indigo-700 mt-0.5 tabular-nums">{{ number_format($totalOwed, 2) }} <span class="text-xs text-slate-400">ر.س</span></div>
+                </div>
+                <div class="px-4 py-3.5 lg:border-l border-slate-100">
+                    <div class="text-[11.5px] font-bold text-amber-700">مبالغ معلقة (بانتظار رمز الحضور)</div>
+                    <div class="text-xl font-black text-amber-600 mt-0.5 tabular-nums">{{ number_format((float) ($totalHeld ?? 0), 2) }} <span class="text-xs text-amber-400">ر.س</span></div>
+                    <div class="text-[10.5px] text-amber-700/80 font-semibold">
+                        {{ $heldInvoicesCount ?? 0 }} فاتورة مدفوعة بانتظار التحقق
+                        @if(($overdueHeldCount ?? 0) > 0)
+                            · <a href="{{ route('admin.providers.invoices.index', ['attendance_status' => 'overdue_held']) }}" class="text-rose-700 font-black hover:underline">منها {{ $overdueHeldCount }} متأخرة (+{{ $overdueHeldHours ?? 48 }} س)</a>
+                        @endif
+                    </div>
                 </div>
                 <div class="px-4 py-3.5 sm:border-l border-slate-100">
                     <div class="text-[11.5px] font-bold text-slate-500">إجمالي ما تم تحويله وتصفيره</div>
@@ -19,6 +29,58 @@
                 </div>
             </div>
         </div>
+
+        @if(isset($heldInvoices) && $heldInvoices->isNotEmpty())
+            <!-- Held Paid Invoices Awaiting Attendance Code -->
+            <div class="card border-2 border-amber-300 bg-amber-50/30">
+                <div class="flex items-center justify-between gap-2 mb-3 flex-wrap">
+                    <h3 class="text-sm sm:text-base font-black text-amber-950">
+                        فواتير مدفوعة بمبالغ معلقة بانتظار رمز التحقق من الحضور ({{ $heldInvoicesCount }})
+                    </h3>
+                    <a href="{{ route('admin.providers.invoices.index', ['attendance_status' => 'held']) }}" class="text-xs font-bold text-amber-900 hover:underline">
+                        عرض الكل ←
+                    </a>
+                </div>
+                <div class="overflow-x-auto bg-white rounded-xl border border-amber-200">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>رقم الفاتورة</th>
+                                <th>مقدم الخدمة</th>
+                                <th>العميل</th>
+                                <th>المبلغ المعلق</th>
+                                <th>تاريخ السداد ومدة التعليق</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($heldInvoices as $hInv)
+                                @php $isOverdueRow = $hInv->isHeldOverdue($overdueHeldHours ?? 48); @endphp
+                                <tr class="{{ $isOverdueRow ? 'bg-rose-50/70' : '' }}">
+                                    <td class="font-mono text-xs font-extrabold text-indigo-700">
+                                        {{ $hInv->invoice_number }}
+                                        @if($isOverdueRow)
+                                            <span class="inline-block mr-1 px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black">متأخر</span>
+                                        @endif
+                                    </td>
+                                    <td class="font-bold">{{ $hInv->provider?->business_name }}</td>
+                                    <td class="text-xs">
+                                        <div class="font-bold">{{ $hInv->customer_name }}</div>
+                                        <div class="text-[11px] text-slate-500 font-mono" dir="ltr">{{ $hInv->customer_phone }}</div>
+                                    </td>
+                                    <td class="font-black {{ $isOverdueRow ? 'text-rose-700' : 'text-amber-700' }} tabular-nums">{{ number_format((float) $hInv->amount, 2) }} ر.س</td>
+                                    <td class="text-xs whitespace-nowrap">
+                                        <div class="text-slate-600" dir="ltr">{{ $hInv->paid_at?->format('Y-m-d H:i') }}</div>
+                                        <div class="text-[11px] font-extrabold {{ $isOverdueRow ? 'text-rose-700' : 'text-amber-700' }}">{{ $hInv->heldDurationLabel() }}</div>
+                                    </td>
+                                    <td><a href="{{ route('admin.providers.invoices.show', $hInv) }}" class="btn {{ $isOverdueRow ? 'btn-rose' : 'btn-indigo' }} btn-sm">متابعة وحسم</a></td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        @endif
 
         <!-- Providers Ready for Payout & Zeroing -->
         <div class="card">

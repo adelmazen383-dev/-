@@ -12,3 +12,13 @@ Artisan::command('inspire', function () {
 Schedule::command('auth:purge-expired-reset-tokens')
     ->everyFifteenMinutes()
     ->withoutOverlapping();
+
+// Automatically retry transiently failed WhatsApp attendance code deliveries every minute
+Schedule::command('whatsapp:retry-attendance-codes')
+    ->everyMinute()
+    ->withoutOverlapping();
+
+// Monitor built-in WhatsApp gateway health and alert admins if disconnected
+Schedule::command('whatsapp:monitor-health')
+    ->everyFiveMinutes()
+    ->withoutOverlapping();

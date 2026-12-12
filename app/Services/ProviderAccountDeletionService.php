@@ -48,6 +48,18 @@ class ProviderAccountDeletionService
             ];
         }
 
+        $heldBalance = $provider->heldBalance();
+        if ($heldBalance > 0.009) {
+            $heldFormatted = number_format($heldBalance, 2);
+
+            return [
+                'ok'      => false,
+                'status'  => 422,
+                'code'    => 'unsettled_held_balance',
+                'message' => "لديك مبالغ معلقة بانتظار رمز التحقق بقيمة {$heldFormatted} ر.س. يرجى إنهاء تسويتها قبل حذف الحساب نهائياً.",
+            ];
+        }
+
         $providerId = (int) $provider->id;
 
         $docColumns = [

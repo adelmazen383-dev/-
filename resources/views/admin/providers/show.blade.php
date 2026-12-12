@@ -283,10 +283,14 @@
             <!-- Wallet Settlement & Zeroing -->
             <div class="card border-indigo-200">
                 <h3 class="text-sm font-black text-slate-900 mb-3">محفظة مقدم الخدمة والتحويل والتصفير</h3>
-                <div class="grid grid-cols-3 gap-2 sm:gap-2.5 mb-4 text-center">
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5 mb-4 text-center">
                     <div class="p-2 sm:p-3 rounded-xl bg-indigo-50 border border-indigo-200 min-w-0">
-                        <div class="text-[10px] sm:text-[11px] font-bold text-indigo-700">الرصيد الحالي</div>
+                        <div class="text-[10px] sm:text-[11px] font-bold text-indigo-700">الرصيد المتاح</div>
                         <div class="text-sm sm:text-lg font-black text-indigo-900 mt-0.5 truncate" dir="ltr">{{ number_format((float) $provider->wallet_balance, 2) }}</div>
+                    </div>
+                    <div class="p-2 sm:p-3 rounded-xl bg-amber-50 border border-amber-200 min-w-0">
+                        <div class="text-[10px] sm:text-[11px] font-bold text-amber-700">مبلغ معلق (رمز)</div>
+                        <div class="text-sm sm:text-lg font-black text-amber-900 mt-0.5 truncate" dir="ltr">{{ number_format((float) ($heldBalance ?? 0), 2) }}</div>
                     </div>
                     <div class="p-2 sm:p-3 rounded-xl bg-slate-50 border border-slate-200 min-w-0">
                         <div class="text-[10px] sm:text-[11px] font-bold text-slate-500">إجمالي الأرباح</div>
@@ -482,7 +486,15 @@
                                             {{ $inv->statusLabel() }}
                                         </span>
                                     </td>
-                                    <td class="text-xs font-bold">{{ $inv->isWalletCredited() ? 'أُضيفت' : '—' }}</td>
+                                    <td class="text-xs font-bold">
+                                        @if($inv->isWalletCredited())
+                                            <span class="text-indigo-700">أُضيفت</span>
+                                        @elseif($inv->isAmountHeld())
+                                            <span class="text-amber-700">مبلغ معلق</span>
+                                        @else
+                                            —
+                                        @endif
+                                    </td>
                                     <td class="text-xs text-slate-500">{{ $inv->created_at->format('Y-m-d') }}</td>
                                     <td><a href="{{ route('admin.providers.invoices.show', $inv) }}" class="btn btn-ghost btn-sm">تفاصيل</a></td>
                                 </tr>

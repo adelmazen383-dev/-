@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ProviderInvoice;
 use App\Models\ServiceProvider;
 use App\Services\MobilePushNotificationService;
+use App\Services\ProviderAttendanceService;
 use App\Services\ProviderDocumentService;
 use App\Services\ProviderPaymentService;
 use App\Support\MobileApiPresenter;
@@ -17,7 +18,8 @@ class ProviderInvoiceApiController extends Controller
 {
     public function __construct(
         private ProviderPaymentService $paymentService,
-        private MobilePushNotificationService $pushService
+        private MobilePushNotificationService $pushService,
+        private ProviderAttendanceService $attendanceService
     ) {
     }
 
@@ -38,8 +40,12 @@ class ProviderInvoiceApiController extends Controller
             });
         }
 
-        if ($request->filled('status') && in_array($request->query('status'), ['pending', 'paid', 'failed', 'cancelled'], true)) {
-            $query->where('status', $request->query('status'));
+        if ($request->filled('status')) {
+            if ($request->query('status') === 'held') {
+                $query->heldBalance();
+            } elseif (in_array($request->query('status'), ['pending', 'paid', 'failed', 'cancelled'], true)) {
+                $query->where('status', $request->query('status'));
+            }
         }
 
         $perPage = min(50, max(5, (int) $request->query('per_page', 15)));
@@ -81,7 +87,17 @@ class ProviderInvoiceApiController extends Controller
 
         $validated = $request->validate([
             'customer_name'        => ['required', 'string', 'max:180'],
-            'customer_phone'       => ['required', 'string', 'min:9', 'max:25'],
+            'customer_phone'       => [
+                'required',
+                'string',
+                'min:9',
+                'max:25',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (! ServiceProvider::isValidSaudiPhone((string) $value)) {
+                        $fail('يرجى إدخال رقم جوال سعودي صحيح للعميل (يبدأ بـ 05 ويتكون من 10 أرقام، مثال: 05xxxxxxxx).');
+                    }
+                },
+            ],
             'customer_email'       => ['nullable', 'email', 'max:180'],
             'customer_national_id' => ['nullable', 'string', 'max:30'],
             'title'                => ['required', 'string', 'max:200'],
@@ -159,8 +175,11 @@ class ProviderInvoiceApiController extends Controller
             $invoice->update(['quote_attachment_path' => $path]);
         }
 
+        // Automatically generate and send confidential attendance verification code directly to customer's WhatsApp
+        $this->attendanceService->issueAndSendCode($invoice, 'system_auto');
+
         return response()->json([
-            'message' => 'تم إنشاء الفاتورة رقم ' . $invoice->invoice_number . ' بنجاح! شارك رابط الدفع مع العميل الآن.',
+            'message' => 'تم إنشاء الفاتورة رقم ' . $invoice->invoice_number . ' بنجاح وإرسال رمز التحقق من الحضور تلقائياً إلى واتساب العميل. شارك رابط الدفع مع العميل الآن.',
             'invoice' => MobileApiPresenter::providerInvoice($invoice->fresh('provider'), true),
         ], 201);
     }
@@ -202,6 +221,31 @@ class ProviderInvoiceApiController extends Controller
         );
     }
 
+    public function verifyAttendance(Request $request, ProviderInvoice $invoice): JsonResponse
+    {
+        /** @var ServiceProvider $provider */
+        $provider = Auth::guard('provider')->user();
+        if ((int) $invoice->service_provider_id !== (int) $provider->id) {
+            return response()->json(['message' => 'غير مصرح بالوصول لهذه الفاتورة.'], 403);
+        }
+
+        $validated = $request->validate([
+            'verification_code' => ['required', 'string', 'max:20'],
+        ], [
+            'verification_code.required' => 'يرجى إدخال رمز التحقق المرسل لواتساب العميل.',
+        ]);
+
+        $res = $this->attendanceService->verifyCode($invoice, (string) $validated['verification_code']);
+
+        return response()->json([
+            'verified'           => $res['ok'],
+            'code'               => $res['code_key'],
+            'released_to_wallet' => $res['released_to_wallet'],
+            'message'            => $res['message'],
+            'invoice'            => MobileApiPresenter::providerInvoice($res['invoice']->load('provider'), true),
+        ], $res['status']);
+    }
+
     public function checkStatus(ProviderInvoice $invoice): JsonResponse
     {
         /** @var ServiceProvider $provider */
@@ -214,7 +258,9 @@ class ProviderInvoiceApiController extends Controller
             return response()->json([
                 'paid'    => true,
                 'status'  => 'paid',
-                'message' => 'الفاتورة مدفوعة ومؤكدة ومضافة إلى رصيد محفظتك بالفعل.',
+                'message' => $invoice->isAmountHeld()
+                    ? 'الفاتورة مدفوعة ومؤكدة، والمبلغ محفوظ حالياً كمبلغ معلق لحين إدخال رمز التحقق من الحضور.'
+                    : 'الفاتورة مدفوعة ومؤكدة ومضافة إلى رصيد محفظتك بالفعل.',
                 'invoice' => MobileApiPresenter::providerInvoice($invoice->fresh('provider'), true),
             ]);
         }
@@ -230,7 +276,9 @@ class ProviderInvoiceApiController extends Controller
                 return response()->json([
                     'paid'    => true,
                     'status'  => 'paid',
-                    'message' => 'تم التحقق من الدفع عبر تمارا! تمت إضافة ' . number_format((float) $invoice->amount, 2) . ' ر.س إلى محفظتك.',
+                    'message' => $updated->isAmountHeld()
+                        ? 'تم التحقق من الدفع عبر تمارا بمبلغ ' . number_format((float) $invoice->amount, 2) . ' ر.س! المبلغ معلق حالياً لحين إدخال رمز التحقق من الحضور.'
+                        : 'تم التحقق من الدفع عبر تمارا! تمت إضافة ' . number_format((float) $invoice->amount, 2) . ' ر.س إلى محفظتك.',
                     'invoice' => MobileApiPresenter::providerInvoice($updated->load('provider'), true),
                 ]);
             }
@@ -262,7 +310,9 @@ class ProviderInvoiceApiController extends Controller
                 return response()->json([
                     'paid'    => true,
                     'status'  => 'paid',
-                    'message' => 'تم التحقق من الدفع بنجاح! تمت إضافة ' . number_format((float) $invoice->amount, 2) . ' ر.س إلى محفظتك.',
+                    'message' => $updated->isAmountHeld()
+                        ? 'تم تأكيد الدفع بمبلغ ' . number_format((float) $invoice->amount, 2) . ' ر.س! المبلغ معلق حالياً لحين إدخال رمز التحقق من الحضور.'
+                        : 'تم التحقق من الدفع بنجاح! تمت إضافة ' . number_format((float) $invoice->amount, 2) . ' ر.س إلى محفظتك.',
                     'invoice' => MobileApiPresenter::providerInvoice($updated->load('provider'), true),
                 ]);
             }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Provider;
 use App\Http\Controllers\Controller;
 use App\Models\ProviderInvoice;
 use App\Models\ServiceProvider;
+use App\Services\ProviderAttendanceService;
 use App\Services\ProviderDocumentService;
 use App\Services\ProviderPaymentService;
 use Illuminate\Http\Request;
@@ -12,8 +13,10 @@ use Illuminate\Support\Facades\Auth;
 
 class InvoiceController extends Controller
 {
-    public function __construct(private ProviderPaymentService $paymentService)
-    {
+    public function __construct(
+        private ProviderPaymentService $paymentService,
+        private ProviderAttendanceService $attendanceService
+    ) {
     }
 
     public function index(Request $request)
@@ -33,13 +36,17 @@ class InvoiceController extends Controller
             });
         }
 
-        if ($request->filled('status') && in_array($request->status, ['pending', 'paid', 'failed', 'cancelled'], true)) {
+        if ($request->status === 'held') {
+            $query->heldBalance();
+        } elseif ($request->filled('status') && in_array($request->status, ['pending', 'paid', 'failed', 'cancelled'], true)) {
             $query->where('status', $request->status);
         }
 
-        $invoices = $query->paginate(15)->withQueryString();
+        $invoices    = $query->paginate(15)->withQueryString();
+        $heldBalance = $provider->heldBalance();
+        $heldCount   = $provider->heldInvoicesCount();
 
-        return view('provider.invoices.index', compact('provider', 'invoices'));
+        return view('provider.invoices.index', compact('provider', 'invoices', 'heldBalance', 'heldCount'));
     }
 
     public function create()
@@ -63,7 +70,17 @@ class InvoiceController extends Controller
 
         $validated = $request->validate([
             'customer_name' =>['required', 'string', 'max:180'],
-            'customer_phone' =>['required', 'string', 'min:9', 'max:25'],
+            'customer_phone' =>[
+                'required',
+                'string',
+                'min:9',
+                'max:25',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (! ServiceProvider::isValidSaudiPhone((string) $value)) {
+                        $fail('يرجى إدخال رقم جوال سعودي صحيح للعميل (يبدأ بـ 05 ويتكون من 10 أرقام، مثال: 05xxxxxxxx).');
+                    }
+                },
+            ],
             'customer_email' =>['nullable', 'email', 'max:180'],
             'customer_national_id' =>['nullable', 'string', 'max:30'],
             'title' =>['required', 'string', 'max:200'],
@@ -144,8 +161,11 @@ class InvoiceController extends Controller
             $invoice->update(['quote_attachment_path' =>$path]);
         }
 
+        // Automatically generate and send confidential attendance verification code directly to customer's WhatsApp
+        $this->attendanceService->issueAndSendCode($invoice, 'system_auto');
+
         return redirect()->route('provider.invoices.show', $invoice)
-            ->with('success', 'تم إنشاء الفاتورة رقم ' . $invoice->invoice_number . ' بنجاح! شارك رابط الدفع مع العميل الآن.');
+            ->with('success', 'تم إنشاء الفاتورة رقم ' . $invoice->invoice_number . ' بنجاح وإرسال رمز التحقق من الحضور تلقائياً من الإدارة إلى واتساب العميل. شارك رابط الدفع مع العميل الآن.');
     }
 
     public function downloadAttachment(Request $request, ProviderInvoice $invoice)
@@ -181,6 +201,29 @@ class InvoiceController extends Controller
         return view('provider.invoices.print', compact('provider', 'invoice'));
     }
 
+    public function verifyAttendance(Request $request, ProviderInvoice $invoice)
+    {
+        /** @var ServiceProvider $provider */
+        $provider = Auth::guard('provider')->user();
+        abort_unless((int) $invoice->service_provider_id === (int) $provider->id, 403);
+
+        $validated = $request->validate([
+            'verification_code' => ['required', 'string', 'max:20'],
+        ], [
+            'verification_code.required' => 'يرجى إدخال رمز التحقق المرسل لواتساب العميل.',
+        ]);
+
+        $res = $this->attendanceService->verifyCode($invoice, (string) $validated['verification_code']);
+
+        if (! $res['ok']) {
+            return back()
+                ->withErrors(['verification_code' => $res['message']])
+                ->with('error', $res['message']);
+        }
+
+        return back()->with('success', $res['message']);
+    }
+
     public function checkStatus(ProviderInvoice $invoice)
     {
         /** @var ServiceProvider $provider */
@@ -188,15 +231,21 @@ class InvoiceController extends Controller
         abort_unless($invoice->service_provider_id === $provider->id, 403);
 
         if ($invoice->isPaid()) {
+            if ($invoice->isAmountHeld()) {
+                return back()->with('warning', 'الفاتورة مدفوعة ومؤكدة، والمبلغ محفوظ حالياً كمبلغ معلق لحين إدخال رمز التحقق من العميل عند الحضور.');
+            }
             return back()->with('success', 'الفاتورة مدفوعة ومؤكدة ومضافة إلى رصيد محفظتك بالفعل.');
         }
 
         if ($invoice->payment_method === 'tamara' && $invoice->tamara_order_id) {
             $res = $this->paymentService->verifyTamaraOrder($invoice);
             if (!empty($res['paid'])) {
-                $this->paymentService->markPaidAndCreditWallet($invoice, 'tamara', null, [
+                $updated = $this->paymentService->markPaidAndCreditWallet($invoice, 'tamara', null, [
                     'tamara_status' =>$res['status'] ?? 'authorised',
                 ]);
+                if ($updated->isAmountHeld()) {
+                    return back()->with('warning', 'تم التحقق من الدفع عبر تمارا بمبلغ ' . number_format((float) $invoice->amount, 2) . ' ر.س! المبلغ محفوظ حالياً كمبلغ معلق لحين إدخال رمز التحقق من العميل عند الحضور.');
+                }
                 return back()->with('success', 'تم التحقق من الدفع عبر تمارا! تمت إضافة ' . number_format((float) $invoice->amount, 2) . ' ر.س إلى محفظتك.');
             }
             if (!empty($res['failed'])) {
@@ -209,7 +258,10 @@ class InvoiceController extends Controller
         if ($invoice->telr_order_ref) {
             $res = $this->paymentService->checkTelrOrder($invoice->telr_order_ref);
             if ($res['success'] && ($res['code'] ?? 0) === 3) {
-                $this->paymentService->markPaidAndCreditWallet($invoice);
+                $updated = $this->paymentService->markPaidAndCreditWallet($invoice);
+                if ($updated->isAmountHeld()) {
+                    return back()->with('warning', 'تم تأكيد سداد الفاتورة بمبلغ ' . number_format((float) $invoice->amount, 2) . ' ر.س! المبلغ محفوظ حالياً كمبلغ معلق لحين إدخال رمز التحقق من العميل عند الحضور.');
+                }
                 return back()->with('success', 'تم التحقق من الدفع بنجاح! تمت إضافة ' . number_format((float) $invoice->amount, 2) . ' ر.س إلى محفظتك.');
             }
             if ($res['success'] && in_array($res['code'] ?? 0, [-1, -2], true)) {

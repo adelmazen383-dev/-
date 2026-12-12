@@ -96,6 +96,22 @@ class ServiceProvider extends Authenticatable
         return $this->hasMany(ProviderInvoice::class, 'service_provider_id');
     }
 
+    /**
+     * Sum of paid invoice amounts currently held awaiting customer attendance verification code.
+     */
+    public function heldBalance(): float
+    {
+        return round((float) $this->invoices()->heldBalance()->sum('amount'), 2);
+    }
+
+    /**
+     * Count of paid invoices currently held awaiting attendance verification code.
+     */
+    public function heldInvoicesCount(): int
+    {
+        return (int) $this->invoices()->heldBalance()->count();
+    }
+
     public function subscriptions(): HasMany
     {
         return $this->hasMany(ProviderSubscription::class, 'service_provider_id');
@@ -321,7 +337,11 @@ class ServiceProvider extends Authenticatable
 
     public static function normalizePhone(string $phone): string
     {
-        $digits = preg_replace('/[^0-9]/', '', $phone);
+        $arabicIndic = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩', '۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+        $western     = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+        $phone = str_replace($arabicIndic, $western, $phone);
+
+        $digits = preg_replace('/[^0-9]/', '', $phone) ?? '';
         if (str_starts_with($digits, '00966')) {
             $digits = '0' . substr($digits, 5);
         } elseif (str_starts_with($digits, '966') && strlen($digits) === 12) {
@@ -330,5 +350,13 @@ class ServiceProvider extends Authenticatable
             $digits = '0' . $digits;
         }
         return $digits;
+    }
+
+    /**
+     * Validate that a phone number is a valid Saudi mobile number (05xxxxxxxx).
+     */
+    public static function isValidSaudiPhone(string $phone): bool
+    {
+        return preg_match('/^05[0-9]{8}$/', self::normalizePhone($phone)) === 1;
     }
 }

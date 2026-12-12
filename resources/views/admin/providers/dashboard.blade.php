@@ -25,6 +25,10 @@
                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-bold transition">
                     الأسعار والتواصل
                 </a>
+                <a href="{{ route('admin.providers.whatsapp.index') }}"
+                   class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-bold transition">
+                    إعدادات الواتساب
+                </a>
                 <a href="{{ route('login') }}" target="_blank"
                    class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black transition">
                     بوابة الدخول
@@ -101,6 +105,72 @@
             </div>
         @endif
 
+        <!-- Overdue Held Balances Dispute / Aging Monitor -->
+        @if(isset($overdueHeldInvoices) && $overdueHeldInvoices->isNotEmpty())
+            <div class="bg-rose-50/80 rounded-xl border-2 border-rose-400 overflow-hidden shadow-xs">
+                <div class="px-4 py-3 border-b border-rose-200 flex items-center justify-between gap-2 flex-wrap">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-rose-600 animate-pulse"></span>
+                        <h3 class="text-xs sm:text-sm font-black text-rose-950">
+                            مبالغ معلقة متأخرة تتطلب متابعة وحسم ({{ $overdueHeldCount }} فاتورة · {{ number_format((float) $overdueHeldBalance, 2) }} ر.س)
+                        </h3>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-[11px] font-bold text-rose-800">مضى أكثر من {{ $overdueHeldHours }} ساعة على السداد دون إدخال رمز الحضور</span>
+                        <a href="{{ route('admin.providers.invoices.index', ['attendance_status' => 'overdue_held']) }}" class="text-xs font-black text-rose-900 hover:underline">
+                            عرض الكل ←
+                        </a>
+                    </div>
+                </div>
+                <div class="divide-y divide-rose-200/70 bg-white">
+                    @foreach($overdueHeldInvoices as $ovInv)
+                        <div class="px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <a href="{{ route('admin.providers.invoices.show', $ovInv) }}" class="font-mono text-xs sm:text-sm font-black text-indigo-700 hover:underline">
+                                        {{ $ovInv->invoice_number }}
+                                    </a>
+                                    <span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-900 border border-rose-300 text-[11px] font-black">
+                                        معلق {{ $ovInv->heldDurationLabel() }}
+                                    </span>
+                                    <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-950 text-[11px] font-black tabular-nums">
+                                        {{ number_format((float) $ovInv->amount, 2) }} ر.س
+                                    </span>
+                                    @if($ovInv->attendance_code_delivery_status === 'failed')
+                                        <span class="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10.5px] font-bold">
+                                            فشل إرسال الواتساب
+                                        </span>
+                                    @endif
+                                </div>
+                                <div class="text-[11.5px] text-slate-600 mt-1">
+                                    مقدم الخدمة: <strong class="text-slate-900">{{ $ovInv->provider?->business_name }}</strong>
+                                    · العميل: <strong class="text-slate-900">{{ $ovInv->customer_name }}</strong>
+                                    (<span class="font-mono" dir="ltr">{{ $ovInv->customer_phone }}</span>)
+                                    @if($ovInv->paid_at)
+                                        · تاريخ السداد: <span dir="ltr">{{ $ovInv->paid_at->format('Y-m-d H:i') }}</span>
+                                    @endif
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                                <a href="{{ route('admin.providers.invoices.show', $ovInv) }}" class="btn btn-ghost btn-sm">
+                                    مراجعة التفاصيل
+                                </a>
+                                <form method="POST" action="{{ route('admin.providers.invoices.resend-attendance-code', $ovInv) }}" class="inline">
+                                    @csrf
+                                    <button type="submit" class="btn btn-indigo btn-sm">إعادة إرسال الرمز</button>
+                                </form>
+                                <form method="POST" action="{{ route('admin.providers.invoices.confirm-attendance', $ovInv) }}" class="inline"
+                                      onsubmit="return confirm('تأكيد الحضور إدارياً وفك تعليق مبلغ {{ number_format((float) $ovInv->amount, 2) }} ر.س وإضافته لمحفظة {{ $ovInv->provider?->business_name }}؟')">
+                                    @csrf
+                                    <button type="submit" class="btn btn-emerald btn-sm">حسم وفك التعليق</button>
+                                </form>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        @endif
+
         <!-- Unified Compact Executive Metrics Strip (Zero Bulky Squares) -->
         <div class="bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
             <div class="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-slate-100">
@@ -129,7 +199,16 @@
                     <div class="text-xl font-black text-slate-900 mt-1 tabular-nums">
                         {{ number_format($totalWalletOwed, 2) }} <span class="text-[11px] font-bold text-slate-400">ر.س</span>
                     </div>
-                    <div class="text-[11px] font-bold text-emerald-700 mt-0.5">تسوية وتصفير المحافظ ←</div>
+                    @if(($totalHeldBalance ?? 0) > 0)
+                        <div class="text-[11px] font-extrabold text-amber-700 mt-0.5 tabular-nums">
+                            معلق برمز الحضور: {{ number_format($totalHeldBalance, 2) }} ر.س ({{ $heldInvoicesCount }})
+                            @if(($overdueHeldCount ?? 0) > 0)
+                                · <span class="text-rose-700">متأخر: {{ $overdueHeldCount }}</span>
+                            @endif
+                        </div>
+                    @else
+                        <div class="text-[11px] font-bold text-emerald-700 mt-0.5">تسوية وتصفير المحافظ ←</div>
+                    @endif
                 </a>
 
                 <div class="px-4 py-3.5 border-l border-slate-100">

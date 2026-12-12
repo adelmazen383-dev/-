@@ -100,6 +100,8 @@ Route::prefix('v1')->group(function () {
         Route::get('/invoices/{invoice}', [ProviderInvoiceApiController::class, 'show']);
         Route::get('/invoices/{invoice}/attachment', [ProviderInvoiceApiController::class, 'downloadAttachment']);
         Route::post('/invoices/{invoice}/check-status', [ProviderInvoiceApiController::class, 'checkStatus']);
+        Route::post('/invoices/{invoice}/verify-attendance', [ProviderInvoiceApiController::class, 'verifyAttendance'])
+            ->middleware('throttle:attendance-verify');
 
         // Electronic Contracts (EXCLUSIVELY for Serviced Suites)
         Route::prefix('contracts')->middleware('mobile.provider.serviced_suites')->group(function () {
@@ -159,6 +161,14 @@ Route::prefix('v1')->group(function () {
             Route::put('/settings/mail', [AdminProvidersApiController::class, 'saveMailSettings']);
             Route::post('/settings/mail/test', [AdminProvidersApiController::class, 'testMailSettings']);
 
+            // Built-in WhatsApp Gateway, QR Linking, Health Alerts & Delivery Logs
+            Route::get('/settings/whatsapp', [AdminProvidersApiController::class, 'getWhatsappSettings']);
+            Route::put('/settings/whatsapp', [AdminProvidersApiController::class, 'saveWhatsappSettings']);
+            Route::post('/settings/whatsapp/test', [AdminProvidersApiController::class, 'testWhatsappSettings']);
+            Route::get('/settings/whatsapp/bridge-status', [AdminProvidersApiController::class, 'whatsappBridgeStatus']);
+            Route::post('/settings/whatsapp/bridge-connect', [AdminProvidersApiController::class, 'whatsappBridgeConnect']);
+            Route::post('/settings/whatsapp/bridge-logout', [AdminProvidersApiController::class, 'whatsappBridgeLogout']);
+
             // Staff & Admin Users Management
             Route::get('/users', [AdminCoreApiController::class, 'usersIndex']);
             Route::post('/users', [AdminCoreApiController::class, 'usersStore']);
@@ -188,6 +198,8 @@ Route::prefix('v1')->group(function () {
             Route::get('/provider-invoices/{invoice}/attachment', [AdminProvidersApiController::class, 'downloadProviderInvoiceAttachment']);
             Route::post('/provider-invoices/{invoice}/check-status', [AdminProvidersApiController::class, 'checkProviderInvoiceStatus']);
             Route::post('/provider-invoices/{invoice}/confirm-paid', [AdminProvidersApiController::class, 'confirmProviderInvoicePaid']);
+            Route::post('/provider-invoices/{invoice}/resend-attendance-code', [AdminProvidersApiController::class, 'resendAttendanceCode']);
+            Route::post('/provider-invoices/{invoice}/confirm-attendance', [AdminProvidersApiController::class, 'confirmAttendance']);
             Route::get('/wallets', [AdminProvidersApiController::class, 'wallets']);
         });
     });

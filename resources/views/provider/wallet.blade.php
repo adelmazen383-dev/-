@@ -1,17 +1,25 @@
 @extends('layouts.provider', ['title' =>'محفظتي والتحويلات', 'header' =>'محفظتي والتحويلات المالية'])
 
 @section('content')
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <div class="rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-700 text-white p-5 shadow-lg">
-            <div class="text-xs font-bold text-indigo-100">الرصيد الحالي في المحفظة</div>
-            <div class="text-3xl font-black mt-2">{{ number_format((float) $provider->wallet_balance, 2) }} <span class="text-sm font-bold">ر.س</span></div>
-            <p class="text-[11.5px] text-indigo-100 mt-2">يتم تحويل هذا الرصيد إلى حسابك البنكي وتصفير المحفظة عند التسوية مع الإدارة</p>
+            <div class="text-xs font-bold text-indigo-100">الرصيد المتاح في المحفظة</div>
+            <div class="text-2xl sm:text-3xl font-black mt-2">{{ number_format((float) $provider->wallet_balance, 2) }} <span class="text-sm font-bold">ر.س</span></div>
+            <p class="text-[11px] text-indigo-100 mt-2">جاهز للتحويل إلى حسابك البنكي وتصفير المحفظة عند التسوية مع الإدارة</p>
+        </div>
+
+        <div class="rounded-2xl {{ ($heldBalance ?? 0) > 0 ? 'bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-lg' : 'bg-white border border-slate-200 text-slate-900' }} p-5 flex flex-col justify-between">
+            <div class="text-xs font-bold {{ ($heldBalance ?? 0) > 0 ? 'text-amber-100' : 'text-slate-500' }}">المبالغ المعلقة (بانتظار رمز الحضور)</div>
+            <div class="text-2xl sm:text-3xl font-black mt-2">{{ number_format((float) ($heldBalance ?? 0), 2) }} <span class="text-sm font-bold">ر.س</span></div>
+            <div class="text-[11px] {{ ($heldBalance ?? 0) > 0 ? 'text-amber-50' : 'text-slate-500' }} font-bold mt-2">
+                {{ ($heldInvoices ?? collect())->count() > 0 ? ($heldInvoices->count() . ' فاتورة مدفوعة بانتظار إدخال رمز التحقق من العميل') : 'لا توجد مبالغ معلقة حالياً' }}
+            </div>
         </div>
 
         <div class="p-card flex flex-col justify-between">
             <div class="text-xs font-bold text-slate-500">إجمالي ما تم تحصيله (أرباحك)</div>
             <div class="text-2xl font-black text-slate-900 mt-2">{{ number_format((float) $provider->total_earned, 2) }} <span class="text-xs">ر.س</span></div>
-            <div class="text-[11px] text-emerald-600 font-bold mt-2">مجموع صافي الفواتير المدفوعة والمؤكدة</div>
+            <div class="text-[11px] text-emerald-600 font-bold mt-2">مجموع صافي الفواتير المدفوعة والمحققة بالرمز</div>
         </div>
 
         <div class="p-card flex flex-col justify-between">
@@ -20,6 +28,57 @@
             <div class="text-[11px] text-slate-500 mt-2">مجموع التحويلات والتسويات المكتملة</div>
         </div>
     </div>
+
+    <!-- Held / Pending Amounts Awaiting Attendance Verification Code -->
+    @if(isset($heldInvoices) && $heldInvoices->isNotEmpty())
+        <div class="p-card mb-6 border-2 border-amber-300 bg-amber-50/40">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                <div>
+                    <h3 class="text-base font-black text-amber-950">المبالغ المعلقة — بانتظار إدخال رمز التحقق من الحضور ({{ $heldInvoices->count() }})</h3>
+                    <p class="text-xs text-amber-900 mt-0.5">تم سداد هذه الفواتير من العملاء، وتبقى مبالغها معلقة ولا تنزل في المحفظة إلا بعد إدخال رمز التحقق المرسل لواتساب العميل عند حضورك.</p>
+                </div>
+            </div>
+
+            <div class="space-y-3">
+                @foreach($heldInvoices as $hInv)
+                    <div class="rounded-xl bg-white border border-amber-200 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <a href="{{ route('provider.invoices.show', $hInv) }}" class="font-mono text-xs font-black text-indigo-700 hover:underline">
+                                    {{ $hInv->invoice_number }}
+                                </a>
+                                <span class="px-2 py-0.5 rounded-full text-[10.5px] font-extrabold bg-amber-100 text-amber-900">مبلغ معلق</span>
+                                <span class="text-sm font-black text-amber-800">{{ number_format((float) $hInv->amount, 2) }} ر.س</span>
+                            </div>
+                            <div class="text-xs font-bold text-slate-800 mt-1">{{ $hInv->customer_name }} — {{ $hInv->title }}</div>
+                            <div class="text-[11px] text-slate-500 mt-0.5">
+                                تاريخ السداد: <span dir="ltr">{{ $hInv->paid_at?->format('Y-m-d H:i') }}</span> · جوال العميل: <span dir="ltr">{{ $hInv->customer_phone }}</span>
+                            </div>
+                        </div>
+
+                        <form method="POST" action="{{ route('provider.invoices.verify-attendance', $hInv) }}"
+                              class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0 w-full lg:w-auto">
+                            @csrf
+                            <input type="text"
+                                   name="verification_code"
+                                   inputmode="numeric"
+                                   maxlength="6"
+                                   required
+                                   {{ $hInv->isAttendanceLocked() ? 'disabled' : '' }}
+                                   placeholder="رمز 6 أرقام"
+                                   dir="ltr"
+                                   class="p-input bg-slate-50 text-center font-mono text-sm font-black tracking-[0.2em] sm:w-36">
+                            <button type="submit"
+                                    {{ $hInv->isAttendanceLocked() ? 'disabled' : '' }}
+                                    class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black whitespace-nowrap cursor-pointer disabled:opacity-50">
+                                تأكيد وتحرير للمحفظة
+                            </button>
+                        </form>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    @endif
 
     <!-- Bank Account Info -->
     <div class="p-card mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">

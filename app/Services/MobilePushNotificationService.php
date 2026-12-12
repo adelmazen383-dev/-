@@ -110,13 +110,34 @@ class MobilePushNotificationService
     public function notifyInvoicePaid(ProviderInvoice $invoice): void
     {
         $amount = number_format((float) $invoice->amount, 2);
+        $body = $invoice->isAmountHeld()
+            ? "سدد العميل {$invoice->customer_name} الفاتورة {$invoice->invoice_number} بمبلغ {$amount} ر.س، والمبلغ محفوظ كمبلغ معلق لحين إدخال رمز التحقق من الحضور."
+            : "سدد العميل {$invoice->customer_name} الفاتورة {$invoice->invoice_number} بمبلغ {$amount} ر.س وأُضيف الرصيد لمحفظتك.";
+
         $this->sendToAccount(
             'provider',
             (int) $invoice->service_provider_id,
-            'تم سداد فاتورة بنجاح',
-            "سدد العميل {$invoice->customer_name} الفاتورة {$invoice->invoice_number} بمبلغ {$amount} ر.س وأُضيف الرصيد لمحفظتك.",
+            $invoice->isAmountHeld() ? 'تم سداد فاتورة (مبلغ معلق)' : 'تم سداد فاتورة بنجاح',
+            $body,
             [
                 'type'       => 'invoice_paid',
+                'invoice_id' => $invoice->id,
+                'held'       => $invoice->isAmountHeld(),
+                'route'      => "/(provider)/invoices/{$invoice->id}",
+            ]
+        );
+    }
+
+    public function notifyAttendanceVerifiedAndReleased(ProviderInvoice $invoice): void
+    {
+        $amount = number_format((float) $invoice->amount, 2);
+        $this->sendToAccount(
+            'provider',
+            (int) $invoice->service_provider_id,
+            'تم تحرير المبلغ المعلق لمحفظتك',
+            "تم التحقق من الحضور للفاتورة {$invoice->invoice_number} وإضافة مبلغ {$amount} ر.س إلى رصيد محفظتك.",
+            [
+                'type'       => 'attendance_released',
                 'invoice_id' => $invoice->id,
                 'route'      => "/(provider)/invoices/{$invoice->id}",
             ]

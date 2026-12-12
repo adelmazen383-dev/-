@@ -16,6 +16,8 @@ use App\Services\ContractGeneratorService;
 use App\Services\ContractService;
 use App\Services\TamaraService;
 use App\Services\TelrService;
+use App\Services\WhatsAppConfigService;
+use App\Services\WhatsAppHealthMonitorService;
 use App\Support\MobileApiPresenter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -56,9 +58,15 @@ class AdminCoreApiController extends Controller
             COALESCE(SUM(CASE WHEN status = 'paid' THEN amount ELSE 0 END), 0) as paid_volume
         ")->first();
 
-        $providerSummary = null;
+        $providerSummary     = null;
+        $whatsappAlerts      = null;
+        $overdueHeldInvoices = [];
+
         if ($isAdmin) {
-            $now = now()->toDateTimeString();
+            $now          = now()->toDateTimeString();
+            $overdueHours = WhatsAppConfigService::overdueHeldHours();
+            $cutoff       = now()->subHours($overdueHours)->toDateTimeString();
+
             $spAgg = ServiceProvider::query()->selectRaw("
                 COUNT(*) as total_providers,
                 SUM(CASE WHEN approval_status = 'pending' THEN 1 ELSE 0 END) as pending_approval,
@@ -70,19 +78,43 @@ class AdminCoreApiController extends Controller
             $pInvAgg = ProviderInvoice::query()->selectRaw("
                 COUNT(*) as total_invoices,
                 SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) as paid_invoices,
-                COALESCE(SUM(CASE WHEN status = 'paid' THEN amount ELSE 0 END), 0) as paid_volume
-            ")->first();
+                COALESCE(SUM(CASE WHEN status = 'paid' THEN amount ELSE 0 END), 0) as paid_volume,
+                COALESCE(SUM(CASE WHEN status = 'paid' AND attendance_verification_required = 1 AND wallet_credited_at IS NULL THEN amount ELSE 0 END), 0) as total_held_balance,
+                SUM(CASE WHEN status = 'paid' AND attendance_verification_required = 1 AND wallet_credited_at IS NULL THEN 1 ELSE 0 END) as held_invoices_count,
+                COALESCE(SUM(CASE WHEN status = 'paid' AND attendance_verification_required = 1 AND wallet_credited_at IS NULL AND COALESCE(paid_at, updated_at) <= ? THEN amount ELSE 0 END), 0) as overdue_held_balance,
+                SUM(CASE WHEN status = 'paid' AND attendance_verification_required = 1 AND wallet_credited_at IS NULL AND COALESCE(paid_at, updated_at) <= ? THEN 1 ELSE 0 END) as overdue_held_count,
+                SUM(CASE WHEN attendance_verification_required = 1 AND attendance_verified_at IS NULL AND attendance_code_delivery_status = 'failed' AND status != 'cancelled' THEN 1 ELSE 0 END) as failed_delivery_count
+            ", [$cutoff, $cutoff])->first();
 
             $providerSummary = [
-                'total_providers'    => (int) ($spAgg->total_providers ?? 0),
-                'pending_approval'   => (int) ($spAgg->pending_approval ?? 0),
-                'active_subscribers' => (int) ($spAgg->active_subscribers ?? 0),
-                'total_wallet_owed'  => round((float) ($spAgg->total_wallet_owed ?? 0), 2),
-                'total_settled'      => round((float) ($spAgg->total_settled ?? 0), 2),
-                'total_invoices'     => (int) ($pInvAgg->total_invoices ?? 0),
-                'paid_invoices'      => (int) ($pInvAgg->paid_invoices ?? 0),
-                'paid_volume'        => round((float) ($pInvAgg->paid_volume ?? 0), 2),
+                'total_providers'       => (int) ($spAgg->total_providers ?? 0),
+                'pending_approval'      => (int) ($spAgg->pending_approval ?? 0),
+                'active_subscribers'    => (int) ($spAgg->active_subscribers ?? 0),
+                'total_wallet_owed'     => round((float) ($spAgg->total_wallet_owed ?? 0), 2),
+                'total_settled'         => round((float) ($spAgg->total_settled ?? 0), 2),
+                'total_invoices'        => (int) ($pInvAgg->total_invoices ?? 0),
+                'paid_invoices'         => (int) ($pInvAgg->paid_invoices ?? 0),
+                'paid_volume'           => round((float) ($pInvAgg->paid_volume ?? 0), 2),
+                'total_held_balance'    => round((float) ($pInvAgg->total_held_balance ?? 0), 2),
+                'held_invoices_count'   => (int) ($pInvAgg->held_invoices_count ?? 0),
+                'overdue_held_balance'  => round((float) ($pInvAgg->overdue_held_balance ?? 0), 2),
+                'overdue_held_count'    => (int) ($pInvAgg->overdue_held_count ?? 0),
+                'overdue_held_hours'    => $overdueHours,
+                'failed_delivery_count' => (int) ($pInvAgg->failed_delivery_count ?? 0),
             ];
+
+            $whatsappAlerts = app(WhatsAppHealthMonitorService::class)->getAdminAlertSummary();
+
+            if ($providerSummary['overdue_held_count'] > 0) {
+                $overdueHeldInvoices = ProviderInvoice::with('provider:id,name,business_name,phone,city,service_type')
+                    ->overdueHeldBalance($overdueHours)
+                    ->orderByRaw('COALESCE(paid_at, updated_at) ASC')
+                    ->take(10)
+                    ->get()
+                    ->map(fn ($inv) => MobileApiPresenter::providerInvoice($inv, true, true))
+                    ->values()
+                    ->all();
+            }
         }
 
         $recentContracts = Contract::with('customer:id,name,phone', 'lessor:id,name,phone')
@@ -110,9 +142,11 @@ class AdminCoreApiController extends Controller
                 'pending_invoices'   => (int) ($invoiceStats->pending ?? 0),
                 'paid_invoice_volume'=> round((float) ($invoiceStats->paid_volume ?? 0), 2),
             ],
-            'providers_overview' => $providerSummary,
-            'recent_contracts'   => $recentContracts,
-            'recent_invoices'    => $recentInvoices,
+            'providers_overview'    => $providerSummary,
+            'whatsapp_alerts'       => $whatsappAlerts,
+            'overdue_held_invoices' => $overdueHeldInvoices,
+            'recent_contracts'      => $recentContracts,
+            'recent_invoices'       => $recentInvoices,
         ]);
     }
 

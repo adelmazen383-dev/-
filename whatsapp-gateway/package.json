@@ -1,0 +1,15 @@
+{
+  "name": "thiqa-whatsapp-gateway",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Free self-hosted WhatsApp Web (Baileys) local bridge for Thiqa automated attendance verification codes",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "^7.2.0",
+    "pino": "^9.6.0",
+    "qrcode": "^1.5.4"
+  }
+}

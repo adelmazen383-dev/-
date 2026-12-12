@@ -30,6 +30,11 @@ class ProviderWalletService
                 return null;
             }
 
+            // Hold paid funds until customer attendance verification code is confirmed
+            if ($lockedInvoice->requiresAttendanceVerification() && ! $lockedInvoice->isAttendanceVerified()) {
+                return null;
+            }
+
             $provider = ServiceProvider::whereKey($lockedInvoice->service_provider_id)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -47,6 +52,10 @@ class ProviderWalletService
                 'wallet_credited_at' => now(),
             ]);
 
+            $notePrefix = $lockedInvoice->requiresAttendanceVerification()
+                ? 'إضافة رصيد فاتورة مدفوعة بعد التحقق من الحضور رقم '
+                : 'إضافة رصيد فاتورة مدفوعة ومؤكدة رقم ';
+
             return ProviderWalletTransaction::create([
                 'service_provider_id' => $provider->id,
                 'provider_invoice_id' => $lockedInvoice->id,
@@ -55,7 +64,7 @@ class ProviderWalletService
                 'balance_before'      => $balanceBefore,
                 'balance_after'       => $balanceAfter,
                 'reference'           => $lockedInvoice->invoice_number,
-                'notes'               => 'إضافة رصيد فاتورة مدفوعة ومؤكدة رقم ' . $lockedInvoice->invoice_number . ' للعميل ' . $lockedInvoice->customer_name,
+                'notes'               => $notePrefix . $lockedInvoice->invoice_number . ' للعميل ' . $lockedInvoice->customer_name,
                 'created_by_admin_id' => $adminId,
             ]);
         });

@@ -128,18 +128,28 @@
             </div>
         @endif
 
-        <!-- Unified Compact Metrics Bar (Replaces 4 Bulky Cards) -->
+        <!-- Unified Compact Metrics Bar -->
         <div class="bg-white rounded-xl border border-slate-200/90 shadow-xs overflow-hidden">
-            <div class="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-slate-100">
+            <div class="grid grid-cols-2 lg:grid-cols-5 divide-y lg:divide-y-0 divide-slate-100">
                 <a href="{{ route('provider.wallet') }}" class="px-4 py-3.5 hover:bg-slate-50 transition block border-l border-slate-100">
-                    <div class="text-[11.5px] font-bold text-slate-500">رصيد المحفظة الحالي</div>
+                    <div class="text-[11.5px] font-bold text-slate-500">رصيد المحفظة المتاح</div>
                     <div class="text-lg sm:text-xl font-black text-emerald-700 mt-0.5 tabular-nums">
                         {{ number_format((float) $provider->wallet_balance, 2) }} <span class="text-[11px] font-bold text-slate-400">ر.س</span>
                     </div>
                     <div class="text-[10.5px] text-slate-400 mt-0.5">جاهز للتحويل لحسابك</div>
                 </a>
 
-                <div class="px-4 py-3.5 lg:border-l border-slate-100">
+                <a href="{{ route('provider.wallet') }}" class="px-4 py-3.5 hover:bg-amber-50/50 transition block lg:border-l border-slate-100">
+                    <div class="text-[11.5px] font-bold text-amber-700">مبالغ معلقة (بانتظار الرمز)</div>
+                    <div class="text-lg sm:text-xl font-black text-amber-600 mt-0.5 tabular-nums">
+                        {{ number_format((float) ($heldBalance ?? 0), 2) }} <span class="text-[11px] font-bold text-amber-500">ر.س</span>
+                    </div>
+                    <div class="text-[10.5px] text-amber-700/80 mt-0.5">
+                        {{ ($heldInvoicesCount ?? 0) > 0 ? ($heldInvoicesCount . ' فاتورة تنتظر رمز الحضور') : 'لا توجد مبالغ معلقة' }}
+                    </div>
+                </a>
+
+                <div class="px-4 py-3.5 border-l border-slate-100">
                     <div class="text-[11.5px] font-bold text-slate-500">إجمالي ما تم تحويله</div>
                     <div class="text-lg sm:text-xl font-black text-slate-900 mt-0.5 tabular-nums">
                         {{ number_format((float) $provider->total_settled, 2) }} <span class="text-[11px] font-bold text-slate-400">ر.س</span>
@@ -147,13 +157,13 @@
                     <div class="text-[10.5px] text-slate-400 mt-0.5">تم تسويته وتصفيره</div>
                 </div>
 
-                <a href="{{ route('provider.invoices.index', ['status' => 'paid']) }}" class="px-4 py-3.5 hover:bg-slate-50 transition block border-l border-slate-100">
+                <a href="{{ route('provider.invoices.index', ['status' => 'paid']) }}" class="px-4 py-3.5 hover:bg-slate-50 transition block lg:border-l border-slate-100">
                     <div class="text-[11.5px] font-bold text-slate-500">الفواتير المدفوعة</div>
                     <div class="text-lg sm:text-xl font-black text-slate-900 mt-0.5 tabular-nums">{{ $paidInvoices }}</div>
                     <div class="text-[10.5px] text-emerald-700 font-bold mt-0.5">من أصل {{ $totalInvoices }} فاتورة</div>
                 </a>
 
-                <a href="{{ route('provider.invoices.index', ['status' => 'pending']) }}" class="px-4 py-3.5 hover:bg-slate-50 transition block">
+                <a href="{{ route('provider.invoices.index', ['status' => 'pending']) }}" class="px-4 py-3.5 hover:bg-slate-50 transition block col-span-2 lg:col-span-1">
                     <div class="text-[11.5px] font-bold text-slate-500">بانتظار الدفع</div>
                     <div class="text-lg sm:text-xl font-black text-amber-600 mt-0.5 tabular-nums">{{ $pendingInvoices }}</div>
                     <div class="text-[10.5px] text-slate-400 mt-0.5">معلقة لحين سداد العميل</div>
@@ -199,6 +209,8 @@
                                     <div class="text-sm font-black text-slate-900 tabular-nums">{{ number_format((float) $inv->amount, 2) }} ر.س</div>
                                     @if($inv->isWalletCredited())
                                         <div class="text-[10px] font-bold text-emerald-700">أُضيفت للمحفظة</div>
+                                    @elseif($inv->isAmountHeld())
+                                        <div class="text-[10px] font-extrabold text-amber-700">مبلغ معلق (أدخل الرمز)</div>
                                     @endif
                                 </div>
                             </a>

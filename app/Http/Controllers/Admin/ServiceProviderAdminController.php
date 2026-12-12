@@ -8,18 +8,24 @@ use App\Models\ProviderInvoice;
 use App\Models\ProviderSubscriptionOrder;
 use App\Models\ProviderWalletTransaction;
 use App\Models\ServiceProvider;
+use App\Models\WhatsAppMessageLog;
 use App\Services\MailConfigService;
 use App\Services\MobilePushNotificationService;
+use App\Services\ProviderAttendanceService;
 use App\Services\ProviderDocumentService;
 use App\Services\ProviderPaymentService;
 use App\Services\ProviderSubscriptionConfigService;
 use App\Services\ProviderSubscriptionPaymentService;
 use App\Services\ProviderSubscriptionService;
 use App\Services\ProviderWalletService;
+use App\Services\WhatsAppConfigService;
+use App\Services\WhatsAppHealthMonitorService;
+use App\Services\WhatsAppService;
 use Illuminate\Validation\Rule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
 class ServiceProviderAdminController extends Controller
@@ -29,7 +35,10 @@ class ServiceProviderAdminController extends Controller
         private ProviderSubscriptionPaymentService $subPaymentService,
         private ProviderWalletService $walletService,
         private ProviderPaymentService $paymentService,
-        private MobilePushNotificationService $pushService
+        private MobilePushNotificationService $pushService,
+        private ProviderAttendanceService $attendanceService,
+        private WhatsAppService $whatsAppService,
+        private WhatsAppHealthMonitorService $healthMonitor
     ) {
     }
 
@@ -38,9 +47,12 @@ class ServiceProviderAdminController extends Controller
      */
     public function dashboard()
     {
+        $overdueHeldHours = WhatsAppConfigService::overdueHeldHours();
+
         // Single-pass SQL aggregates cached in Redis (invalidated automatically on write via AppServiceProvider)
-        $metrics = \Illuminate\Support\Facades\Cache::remember('admin.providers.dashboard_metrics', 120, function () {
-            $now = now()->toDateTimeString();
+        $metrics = \Illuminate\Support\Facades\Cache::remember('admin.providers.dashboard_metrics', 120, function () use ($overdueHeldHours) {
+            $now    = now()->toDateTimeString();
+            $cutoff = now()->subHours($overdueHeldHours)->toDateTimeString();
 
             $spAgg = ServiceProvider::query()->selectRaw("
                 COUNT(*) as total_providers,
@@ -53,8 +65,13 @@ class ServiceProviderAdminController extends Controller
                 COUNT(*) as total_invoices,
                 SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) as paid_invoices,
                 SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending_invoices,
-                COALESCE(SUM(CASE WHEN status = 'paid' THEN amount ELSE 0 END), 0) as paid_volume
-            ")->first();
+                COALESCE(SUM(CASE WHEN status = 'paid' THEN amount ELSE 0 END), 0) as paid_volume,
+                COALESCE(SUM(CASE WHEN status = 'paid' AND attendance_verification_required = 1 AND wallet_credited_at IS NULL THEN amount ELSE 0 END), 0) as total_held_balance,
+                SUM(CASE WHEN status = 'paid' AND attendance_verification_required = 1 AND wallet_credited_at IS NULL THEN 1 ELSE 0 END) as held_invoices_count,
+                COALESCE(SUM(CASE WHEN status = 'paid' AND attendance_verification_required = 1 AND wallet_credited_at IS NULL AND COALESCE(paid_at, updated_at) <= ? THEN amount ELSE 0 END), 0) as overdue_held_balance,
+                SUM(CASE WHEN status = 'paid' AND attendance_verification_required = 1 AND wallet_credited_at IS NULL AND COALESCE(paid_at, updated_at) <= ? THEN 1 ELSE 0 END) as overdue_held_count,
+                SUM(CASE WHEN attendance_verification_required = 1 AND attendance_verified_at IS NULL AND attendance_code_delivery_status = 'failed' AND status != 'cancelled' THEN 1 ELSE 0 END) as failed_delivery_count
+            ", [$cutoff, $cutoff])->first();
 
             $typeCounts = ServiceProvider::query()
                 ->selectRaw('service_type, COUNT(*) as cnt')
@@ -66,28 +83,44 @@ class ServiceProviderAdminController extends Controller
             $activeSubscribers = (int) ($spAgg->active_subscribers ?? 0);
 
             return [
-                'totalProviders'     => $totalProviders,
-                'activeSubscribers'  => $activeSubscribers,
-                'pendingSubscribers' => max(0, $totalProviders - $activeSubscribers),
-                'totalWalletOwed'    => (float) ($spAgg->total_wallet_owed ?? 0),
-                'totalSettled'       => (float) ($spAgg->total_settled ?? 0),
-                'totalInvoices'      => (int) ($invAgg->total_invoices ?? 0),
-                'paidInvoices'       => (int) ($invAgg->paid_invoices ?? 0),
-                'pendingInvoices'    => (int) ($invAgg->pending_invoices ?? 0),
-                'paidVolume'         => (float) ($invAgg->paid_volume ?? 0),
-                'typeCounts'         => $typeCounts,
+                'totalProviders'      => $totalProviders,
+                'activeSubscribers'   => $activeSubscribers,
+                'pendingSubscribers'  => max(0, $totalProviders - $activeSubscribers),
+                'totalWalletOwed'     => (float) ($spAgg->total_wallet_owed ?? 0),
+                'totalSettled'        => (float) ($spAgg->total_settled ?? 0),
+                'totalInvoices'       => (int) ($invAgg->total_invoices ?? 0),
+                'paidInvoices'        => (int) ($invAgg->paid_invoices ?? 0),
+                'pendingInvoices'     => (int) ($invAgg->pending_invoices ?? 0),
+                'paidVolume'          => (float) ($invAgg->paid_volume ?? 0),
+                'totalHeldBalance'    => (float) ($invAgg->total_held_balance ?? 0),
+                'heldInvoicesCount'   => (int) ($invAgg->held_invoices_count ?? 0),
+                'overdueHeldBalance'  => (float) ($invAgg->overdue_held_balance ?? 0),
+                'overdueHeldCount'    => (int) ($invAgg->overdue_held_count ?? 0),
+                'failedDeliveryCount' => (int) ($invAgg->failed_delivery_count ?? 0),
+                'typeCounts'          => $typeCounts,
             ];
         });
 
-        $totalProviders     = $metrics['totalProviders'];
-        $activeSubscribers  = $metrics['activeSubscribers'];
-        $pendingSubscribers = $metrics['pendingSubscribers'];
-        $totalWalletOwed    = $metrics['totalWalletOwed'];
-        $totalSettled       = $metrics['totalSettled'];
-        $totalInvoices      = $metrics['totalInvoices'];
-        $paidInvoices       = $metrics['paidInvoices'];
-        $pendingInvoices    = $metrics['pendingInvoices'];
-        $paidVolume         = $metrics['paidVolume'];
+        $totalProviders      = $metrics['totalProviders'];
+        $activeSubscribers   = $metrics['activeSubscribers'];
+        $pendingSubscribers  = $metrics['pendingSubscribers'];
+        $totalWalletOwed     = $metrics['totalWalletOwed'];
+        $totalSettled        = $metrics['totalSettled'];
+        $totalInvoices       = $metrics['totalInvoices'];
+        $paidInvoices        = $metrics['paidInvoices'];
+        $pendingInvoices     = $metrics['pendingInvoices'];
+        $paidVolume          = $metrics['paidVolume'];
+        $totalHeldBalance    = $metrics['totalHeldBalance'] ?? 0.0;
+        $heldInvoicesCount   = $metrics['heldInvoicesCount'] ?? 0;
+        $overdueHeldBalance  = $metrics['overdueHeldBalance'] ?? 0.0;
+        $overdueHeldCount    = $metrics['overdueHeldCount'] ?? 0;
+        $failedDeliveryCount = $metrics['failedDeliveryCount'] ?? 0;
+
+        $overdueHeldInvoices = ProviderInvoice::with('provider:id,name,business_name,phone')
+            ->overdueHeldBalance($overdueHeldHours)
+            ->orderByRaw('COALESCE(paid_at, updated_at) ASC')
+            ->take(15)
+            ->get();
 
         $providersWithBalance = ServiceProvider::where('wallet_balance', '>', 0)
             ->orderByDesc('wallet_balance')
@@ -135,6 +168,13 @@ class ServiceProviderAdminController extends Controller
             'paidInvoices',
             'pendingInvoices',
             'paidVolume',
+            'totalHeldBalance',
+            'heldInvoicesCount',
+            'overdueHeldBalance',
+            'overdueHeldCount',
+            'overdueHeldHours',
+            'overdueHeldInvoices',
+            'failedDeliveryCount',
             'providersWithBalance',
             'recentProviders',
             'recentInvoices',
@@ -211,8 +251,10 @@ class ServiceProviderAdminController extends Controller
         $contracts = $provider->isServicedSuites() ? $provider->contracts()->latest()->take(15)->get() : collect();
         $subConfig = ProviderSubscriptionConfigService::getConfig();
         $serviceTypes = ProviderServiceType::options();
+        $heldBalance = $provider->heldBalance();
+        $heldInvoicesCount = $provider->heldInvoicesCount();
 
-        return view('admin.providers.show', compact('provider', 'subscriptions', 'subscriptionOrders', 'transactions', 'invoices', 'contracts', 'subConfig', 'serviceTypes'));
+        return view('admin.providers.show', compact('provider', 'subscriptions', 'subscriptionOrders', 'transactions', 'invoices', 'contracts', 'subConfig', 'serviceTypes', 'heldBalance', 'heldInvoicesCount'));
     }
 
     /**
@@ -535,6 +577,19 @@ class ServiceProviderAdminController extends Controller
             $query->where('status', $request->status);
         }
 
+        $overdueHeldHours = WhatsAppConfigService::overdueHeldHours();
+
+        if ($request->filled('attendance_status')) {
+            match ($request->attendance_status) {
+                'held'            => $query->heldBalance(),
+                'overdue_held'    => $query->overdueHeldBalance($overdueHeldHours)->reorder()->orderByRaw('COALESCE(paid_at, updated_at) ASC'),
+                'failed_delivery' => $query->failedAttendanceDelivery(),
+                'awaiting'        => $query->awaitingAttendance(),
+                'verified'        => $query->whereNotNull('attendance_verified_at'),
+                default           => null,
+            };
+        }
+
         if ($request->filled('provider_id')) {
             $query->where('service_provider_id', (int) $request->provider_id);
         }
@@ -542,8 +597,17 @@ class ServiceProviderAdminController extends Controller
         $invoices = $query->paginate(20)->withQueryString();
         $serviceTypes = ProviderServiceType::options();
         $providers = ServiceProvider::orderBy('business_name')->get(['id', 'business_name', 'name']);
+        $overdueHeldCount = ProviderInvoice::overdueHeldBalance($overdueHeldHours)->count();
+        $failedDeliveryCount = ProviderInvoice::failedAttendanceDelivery()->count();
 
-        return view('admin.providers.invoices', compact('invoices', 'serviceTypes', 'providers'));
+        return view('admin.providers.invoices', compact(
+            'invoices',
+            'serviceTypes',
+            'providers',
+            'overdueHeldHours',
+            'overdueHeldCount',
+            'failedDeliveryCount'
+        ));
     }
 
     /**
@@ -551,8 +615,13 @@ class ServiceProviderAdminController extends Controller
      */
     public function showInvoice(ProviderInvoice $invoice)
     {
-        $invoice->load(['provider', 'verifiedByAdmin', 'walletTransaction']);
-        return view('admin.providers.invoice-show', compact('invoice'));
+        $invoice->load(['provider', 'verifiedByAdmin', 'attendanceVerifiedByAdmin', 'walletTransaction']);
+        $whatsappLogs = Schema::hasTable('whatsapp_message_logs')
+            ? $invoice->whatsappLogs()->with('admin:id,name')->take(10)->get()
+            : collect();
+        $waConfig = WhatsAppConfigService::getSettingsForView();
+
+        return view('admin.providers.invoice-show', compact('invoice', 'whatsappLogs', 'waConfig'));
     }
 
     public function downloadInvoiceAttachment(Request $request, ProviderInvoice $invoice)
@@ -570,6 +639,9 @@ class ServiceProviderAdminController extends Controller
     public function checkInvoiceStatus(ProviderInvoice $invoice)
     {
         if ($invoice->isPaid()) {
+            if ($invoice->isAmountHeld()) {
+                return back()->with('warning', 'الفاتورة مدفوعة بالفعل، والمبلغ محفوظ حالياً كمبلغ معلق لحين إدخال رمز التحقق من الحضور.');
+            }
             return back()->with('success', 'الفاتورة مدفوعة ومضافة إلى محفظة مقدم الخدمة بالفعل.');
         }
 
@@ -580,6 +652,9 @@ class ServiceProviderAdminController extends Controller
                     'tamara_status' =>$res['status'] ?? 'authorised',
                 ]);
                 $this->pushService->notifyInvoicePaid($updated);
+                if ($updated->isAmountHeld()) {
+                    return back()->with('success', 'تم التحقق من الدفع لدى تمارا! المبلغ محفوظ حالياً كمبلغ معلق لحين تأكيد رمز الحضور من مقدم الخدمة.');
+                }
                 return back()->with('success', 'تم التحقق من الدفع لدى تمارا وتمت إضافة الرصيد إلى محفظة مقدم الخدمة.');
             }
             return back()->with('error', 'لم يتم تأكيد الدفع لدى تمارا بعد. الحالة: ' . ($res['status'] ?? 'غير معروف'));
@@ -590,6 +665,9 @@ class ServiceProviderAdminController extends Controller
             if ($res['success'] && ($res['code'] ?? 0) === 3) {
                 $updated = $this->paymentService->markPaidAndCreditWallet($invoice, null, (int) Auth::id());
                 $this->pushService->notifyInvoicePaid($updated);
+                if ($updated->isAmountHeld()) {
+                    return back()->with('success', 'تم التحقق من الدفع عبر البوابة! المبلغ محفوظ حالياً كمبلغ معلق لحين تأكيد رمز الحضور من مقدم الخدمة.');
+                }
                 return back()->with('success', 'تم التحقق من الدفع عبر البوابة وتمت إضافة الرصيد إلى محفظة مقدم الخدمة.');
             }
             return back()->with('error', 'العملية غير مدفوعة بعد لدى البوابة (' . ($res['message'] ?? 'بانتظار الدفع') . ').');
@@ -599,7 +677,7 @@ class ServiceProviderAdminController extends Controller
     }
 
     /**
-     * Admin manually confirms a verified payment and credits the provider's wallet atomically.
+     * Admin manually confirms a verified payment (holds amount if attendance code not yet verified).
      */
     public function confirmInvoicePaid(Request $request, ProviderInvoice $invoice)
     {
@@ -611,7 +689,66 @@ class ServiceProviderAdminController extends Controller
         $updated = $this->paymentService->markPaidAndCreditWallet($invoice, $method, (int) Auth::id());
         $this->pushService->notifyInvoicePaid($updated);
 
+        if ($updated->isAmountHeld()) {
+            return back()->with('success', 'تم تأكيد سداد الفاتورة رقم ' . $invoice->invoice_number . '. تم تعليق مبلغ ' . number_format((float) $invoice->amount, 2) . ' ر.س كمبلغ معلق لحين إدخال مقدم الخدمة لرمز التحقق من الحضور.');
+        }
+
         return back()->with('success', 'تم تأكيد سداد الفاتورة رقم ' . $invoice->invoice_number . ' وإضافة مبلغ ' . number_format((float) $invoice->amount, 2) . ' ر.س إلى محفظة ' . $invoice->provider->business_name . '.');
+    }
+
+    /**
+     * Admin resends a fresh confidential 6-digit attendance verification code directly to customer's WhatsApp.
+     */
+    public function resendAttendanceCode(Request $request, ProviderInvoice $invoice)
+    {
+        if ($invoice->attendance_verified_at !== null) {
+            return back()->with('error', 'تم التحقق من حضور مقدم الخدمة لهذه الفاتورة بالفعل.');
+        }
+
+        if ($request->filled('customer_phone')) {
+            $validated = $request->validate([
+                'customer_phone' => [
+                    'required',
+                    'string',
+                    'min:9',
+                    'max:25',
+                    function (string $attribute, mixed $value, \Closure $fail): void {
+                        if (! ServiceProvider::isValidSaudiPhone((string) $value)) {
+                            $fail('يرجى إدخال رقم جوال سعودي صحيح (يبدأ بـ 05 ويتكون من 10 أرقام، مثال: 05xxxxxxxx).');
+                        }
+                    },
+                ],
+            ]);
+            $invoice->update([
+                'customer_phone' => ServiceProvider::normalizePhone((string) $validated['customer_phone']),
+            ]);
+        }
+
+        $res = $this->attendanceService->issueAndSendCode($invoice, 'admin_resend', (int) Auth::id());
+
+        if ($res['success']) {
+            return back()->with('success', 'تم إصدار رمز تحقق جديد وإرساله مباشرةً عبر واتساب إلى رقم العميل (' . $invoice->customer_phone . ') بنجاح.');
+        }
+
+        return back()->with('error', 'تم توليد رمز جديد لكن فشل الإرسال عبر بوابة الواتساب: ' . ($res['error'] ?? 'خطأ غير معروف'));
+    }
+
+    /**
+     * Admin support override: confirm attendance directly and release any held balance into provider wallet.
+     */
+    public function confirmAttendance(ProviderInvoice $invoice)
+    {
+        if ($invoice->isAttendanceVerified() && (! $invoice->isPaid() || $invoice->isWalletCredited())) {
+            return back()->with('success', 'تم تأكيد الحضور لهذه الفاتورة مسبقاً.');
+        }
+
+        $res = $this->attendanceService->confirmByAdmin($invoice, (int) Auth::id());
+
+        if ($res['released_to_wallet']) {
+            return back()->with('success', 'تم تأكيد الحضور إدارياً وفك تعليق مبلغ ' . number_format((float) $invoice->amount, 2) . ' ر.س وإضافته إلى محفظة ' . $invoice->provider->business_name . '.');
+        }
+
+        return back()->with('success', 'تم تأكيد الحضور إدارياً للفاتورة رقم ' . $invoice->invoice_number . '. سيُضاف المبلغ للمحفظة فور تأكيد سداد العميل.');
     }
 
     /**
@@ -629,9 +766,31 @@ class ServiceProviderAdminController extends Controller
             COALESCE(SUM(total_earned), 0) as total_earned
         ')->first();
 
-        $totalOwed    = (float) ($totals->total_owed ?? 0);
-        $totalSettled = (float) ($totals->total_settled ?? 0);
-        $totalEarned  = (float) ($totals->total_earned ?? 0);
+        $overdueHeldHours = WhatsAppConfigService::overdueHeldHours();
+
+        $heldAgg = ProviderInvoice::heldBalance()->selectRaw('
+            COALESCE(SUM(amount), 0) as total_held,
+            COUNT(*) as held_count
+        ')->first();
+
+        $overdueAgg = ProviderInvoice::overdueHeldBalance($overdueHeldHours)->selectRaw('
+            COALESCE(SUM(amount), 0) as overdue_held,
+            COUNT(*) as overdue_count
+        ')->first();
+
+        $totalOwed         = (float) ($totals->total_owed ?? 0);
+        $totalSettled      = (float) ($totals->total_settled ?? 0);
+        $totalEarned       = (float) ($totals->total_earned ?? 0);
+        $totalHeld         = (float) ($heldAgg->total_held ?? 0);
+        $heldInvoicesCount = (int) ($heldAgg->held_count ?? 0);
+        $overdueHeldTotal  = (float) ($overdueAgg->overdue_held ?? 0);
+        $overdueHeldCount  = (int) ($overdueAgg->overdue_count ?? 0);
+
+        $heldInvoices = ProviderInvoice::with('provider:id,name,business_name')
+            ->heldBalance()
+            ->orderByRaw('COALESCE(paid_at, updated_at) ASC')
+            ->take(25)
+            ->get();
 
         $transactions = ProviderWalletTransaction::with(['provider:id,name,business_name', 'invoice:id,invoice_number', 'admin:id,name'])
             ->latest()
@@ -642,8 +801,119 @@ class ServiceProviderAdminController extends Controller
             'totalOwed',
             'totalSettled',
             'totalEarned',
+            'totalHeld',
+            'heldInvoicesCount',
+            'overdueHeldTotal',
+            'overdueHeldCount',
+            'overdueHeldHours',
+            'heldInvoices',
             'transactions'
         ));
+    }
+
+    /**
+     * Automated Direct WhatsApp Settings & Sandbox Outbox for Attendance Verification Codes.
+     */
+    public function whatsappSettings()
+    {
+        $wa = WhatsAppConfigService::getSettingsForView();
+        $defaultTemplate = WhatsAppConfigService::defaultTemplate();
+        $logs = Schema::hasTable('whatsapp_message_logs')
+            ? WhatsAppMessageLog::with(['invoice:id,invoice_number,customer_name', 'provider:id,business_name', 'admin:id,name'])
+                ->latest()
+                ->paginate(20)
+            : collect();
+
+        return view('admin.providers.whatsapp-settings', compact('wa', 'defaultTemplate', 'logs'));
+    }
+
+    public function saveWhatsappSettings(Request $request)
+    {
+        $validated = $request->validate([
+            'message_template'     => ['nullable', 'string', 'max:1500'],
+            'local_bridge_url'     => ['required', 'url', 'max:300'],
+            'local_bridge_secret'  => ['nullable', 'string', 'max:300'],
+            'alert_email'          => ['nullable', 'email', 'max:180'],
+            'overdue_held_hours'   => ['nullable', 'integer', 'min:1', 'max:720'],
+        ], [
+            'local_bridge_url.required' => 'يرجى إدخال عنوان بوابة الواتساب المدمجة (مثال: http://127.0.0.1:3001).',
+            'local_bridge_url.url'      => 'عنوان بوابة الواتساب غير صالح.',
+            'alert_email.email'         => 'يرجى إدخال بريد إلكتروني صحيح لتنبيهات الإدارة.',
+            'overdue_held_hours.min'    => 'مدة تنبيه المبالغ المعلقة المتأخرة يجب أن لا تقل عن ساعة واحدة.',
+        ]);
+
+        WhatsAppConfigService::saveSettings($validated);
+        $this->healthMonitor->clearAlertCache();
+        \Illuminate\Support\Facades\Cache::forget('admin.providers.dashboard_metrics');
+
+        return back()->with('success', 'تم حفظ إعدادات بوابة الواتساب والتنبيهات بنجاح.');
+    }
+
+    public function whatsappBridgeStatus()
+    {
+        $status = $this->whatsAppService->getLocalBridgeStatus();
+        $this->healthMonitor->recordGatewayHealth($status, alertIfDisconnected: false);
+
+        return response()->json($status);
+    }
+
+    public function whatsappBridgeConnect(Request $request)
+    {
+        $res = $this->whatsAppService->connectLocalBridge();
+        $this->healthMonitor->recordGatewayHealth($res, alertIfDisconnected: false);
+
+        if ($request->expectsJson()) {
+            return response()->json($res);
+        }
+
+        return back()->with(
+            ! empty($res['online']) ? 'success' : 'error',
+            ! empty($res['online'])
+                ? 'تم تشغيل الاتصال ببوابة الواتساب المدمجة — امسح رمز QR الظاهر أدناه.'
+                : ($res['last_error'] ?? 'خدمة بوابة الواتساب غير مشغّلة حالياً.')
+        );
+    }
+
+    public function whatsappBridgeLogout(Request $request)
+    {
+        $res = $this->whatsAppService->logoutLocalBridge();
+        if (! empty($res['ok'])) {
+            $this->healthMonitor->recordGatewayHealth([
+                'online'     => true,
+                'state'      => 'disconnected',
+                'last_error' => 'تم فصل رقم واتساب الإدارة يدوياً.',
+            ], alertIfDisconnected: false);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json($res);
+        }
+
+        return back()->with(
+            ! empty($res['ok']) ? 'success' : 'error',
+            ! empty($res['ok'])
+                ? 'تم فصل رقم واتساب الإدارة بنجاح. يمكنك الآن مسح QR جديد لربط رقم آخر.'
+                : ($res['error'] ?? 'تعذر فصل رقم الواتساب.')
+        );
+    }
+
+    public function testWhatsappSettings(Request $request)
+    {
+        $validated = $request->validate([
+            'test_phone' => ['required', 'string', 'min:9', 'max:25'],
+        ], [
+            'test_phone.required' => 'يرجى إدخال رقم واتساب لإرسال رسالة الاختبار إليه.',
+        ]);
+
+        $res = $this->whatsAppService->sendTestMessage((string) $validated['test_phone']);
+        $this->attendanceService->logAdminTest($res, (int) Auth::id());
+        $this->healthMonitor->recordSendOutcome($res);
+
+        if ($res['success']) {
+            return back()->with('success', 'تم إرسال رسالة الاختبار عبر الواتساب بنجاح إلى: ' . $res['recipient_phone']);
+        }
+
+        return back()->with('error', 'فشل إرسال رسالة الواتساب: ' . ($res['error'] ?? 'خطأ غير معروف'));
     }
 
     /**

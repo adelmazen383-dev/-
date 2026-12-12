@@ -8,19 +8,25 @@ use App\Models\ProviderInvoice;
 use App\Models\ProviderSubscriptionOrder;
 use App\Models\ProviderWalletTransaction;
 use App\Models\ServiceProvider;
+use App\Models\WhatsAppMessageLog;
 use App\Services\MailConfigService;
 use App\Services\MobilePushNotificationService;
+use App\Services\ProviderAttendanceService;
 use App\Services\ProviderDocumentService;
 use App\Services\ProviderPaymentService;
 use App\Services\ProviderSubscriptionConfigService;
 use App\Services\ProviderSubscriptionPaymentService;
 use App\Services\ProviderSubscriptionService;
 use App\Services\ProviderWalletService;
+use App\Services\WhatsAppConfigService;
+use App\Services\WhatsAppHealthMonitorService;
+use App\Services\WhatsAppService;
 use App\Support\MobileApiPresenter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
 class AdminProvidersApiController extends Controller
@@ -30,7 +36,10 @@ class AdminProvidersApiController extends Controller
         private ProviderSubscriptionPaymentService $subPaymentService,
         private ProviderWalletService $walletService,
         private ProviderPaymentService $paymentService,
-        private MobilePushNotificationService $pushService
+        private MobilePushNotificationService $pushService,
+        private ProviderAttendanceService $attendanceService,
+        private WhatsAppService $whatsAppService,
+        private WhatsAppHealthMonitorService $healthMonitor
     ) {
     }
 
@@ -302,10 +311,21 @@ class AdminProvidersApiController extends Controller
             $query->where('status', $request->query('status'));
         }
 
+        if ($request->filled('attendance_status')) {
+            match ($request->query('attendance_status')) {
+                'held'            => $query->heldBalance(),
+                'overdue_held'    => $query->overdueHeldBalance()->reorder()->orderByRaw('COALESCE(paid_at, updated_at) ASC'),
+                'failed_delivery' => $query->failedAttendanceDelivery(),
+                'awaiting'        => $query->awaitingAttendance(),
+                'verified'        => $query->whereNotNull('attendance_verified_at'),
+                default           => null,
+            };
+        }
+
         $paginator = $query->paginate(min(50, max(5, (int) $request->query('per_page', 20))));
 
         return response()->json([
-            'data' => $paginator->getCollection()->map(fn ($i) => MobileApiPresenter::providerInvoice($i, true))->values(),
+            'data' => $paginator->getCollection()->map(fn ($i) => MobileApiPresenter::providerInvoice($i, true, true))->values(),
             'meta' => [
                 'current_page' => $paginator->currentPage(),
                 'last_page'    => $paginator->lastPage(),
@@ -322,8 +342,61 @@ class AdminProvidersApiController extends Controller
         $this->pushService->notifyInvoicePaid($updated);
 
         return response()->json([
-            'message' => 'تم تأكيد سداد الفاتورة وإضافة الرصيد لمحفظة مقدم الخدمة.',
-            'invoice' => MobileApiPresenter::providerInvoice($updated->load('provider'), true),
+            'message' => $updated->isAmountHeld()
+                ? 'تم تأكيد سداد الفاتورة وتعليق المبلغ لحين إدخال رمز التحقق من الحضور.'
+                : 'تم تأكيد سداد الفاتورة وإضافة الرصيد لمحفظة مقدم الخدمة.',
+            'invoice' => MobileApiPresenter::providerInvoice($updated->load('provider'), true, true),
+        ]);
+    }
+
+    public function resendAttendanceCode(Request $request, ProviderInvoice $invoice): JsonResponse
+    {
+        if ($invoice->attendance_verified_at !== null) {
+            return response()->json(['message' => 'تم التحقق من حضور مقدم الخدمة لهذه الفاتورة بالفعل.'], 422);
+        }
+
+        if ($request->filled('customer_phone')) {
+            $validated = $request->validate([
+                'customer_phone' => [
+                    'required',
+                    'string',
+                    'min:9',
+                    'max:25',
+                    function (string $attribute, mixed $value, \Closure $fail): void {
+                        if (! ServiceProvider::isValidSaudiPhone((string) $value)) {
+                            $fail('يرجى إدخال رقم جوال سعودي صحيح (يبدأ بـ 05 ويتكون من 10 أرقام، مثال: 05xxxxxxxx).');
+                        }
+                    },
+                ],
+            ]);
+            $invoice->update([
+                'customer_phone' => ServiceProvider::normalizePhone((string) $validated['customer_phone']),
+            ]);
+        }
+
+        $res = $this->attendanceService->issueAndSendCode($invoice, 'admin_resend', (int) Auth::guard('web')->id());
+
+        return response()->json([
+            'sent'    => $res['success'],
+            'status'  => $res['status'],
+            'message' => $res['success']
+                ? 'تم إرسال رمز تحقق جديد إلى واتساب العميل (' . $invoice->customer_phone . ') بنجاح.'
+                : ('فشل إرسال رسالة الواتساب: ' . ($res['error'] ?? 'خطأ غير معروف')),
+            'invoice' => MobileApiPresenter::providerInvoice($invoice->fresh('provider'), true, true),
+        ], $res['success'] ? 200 : 422);
+    }
+
+    public function confirmAttendance(ProviderInvoice $invoice): JsonResponse
+    {
+        $res = $this->attendanceService->confirmByAdmin($invoice, (int) Auth::guard('web')->id());
+
+        return response()->json([
+            'verified'           => true,
+            'released_to_wallet' => $res['released_to_wallet'],
+            'message'            => $res['released_to_wallet']
+                ? 'تم تأكيد الحضور إدارياً وفك تعليق المبلغ وإضافته إلى المحفظة.'
+                : 'تم تأكيد الحضور إدارياً للفاتورة.',
+            'invoice'            => MobileApiPresenter::providerInvoice($res['invoice']->load('provider'), true, true),
         ]);
     }
 
@@ -332,7 +405,9 @@ class AdminProvidersApiController extends Controller
         if ($invoice->isPaid()) {
             return response()->json([
                 'paid'    => true,
-                'message' => 'الفاتورة مدفوعة ومضافة إلى المحفظة بالفعل.',
+                'message' => $invoice->isAmountHeld()
+                    ? 'الفاتورة مدفوعة والمبلغ معلق لحين إدخال رمز التحقق من الحضور.'
+                    : 'الفاتورة مدفوعة ومضافة إلى المحفظة بالفعل.',
                 'invoice' => MobileApiPresenter::providerInvoice($invoice->load('provider'), true),
             ]);
         }
@@ -549,6 +624,26 @@ class AdminProvidersApiController extends Controller
             COALESCE(SUM(total_earned), 0) as total_earned
         ')->first();
 
+        $heldAgg = ProviderInvoice::heldBalance()->selectRaw('
+            COALESCE(SUM(amount), 0) as total_held,
+            COUNT(*) as held_count
+        ')->first();
+
+        $overdueAgg = ProviderInvoice::overdueHeldBalance()->selectRaw('
+            COALESCE(SUM(amount), 0) as overdue_held,
+            COUNT(*) as overdue_count
+        ')->first();
+
+        $overdueHours = WhatsAppConfigService::overdueHeldHours();
+
+        $heldInvoices = ProviderInvoice::with('provider:id,name,business_name,phone,city,service_type')
+            ->heldBalance()
+            ->orderByRaw('COALESCE(paid_at, updated_at) ASC')
+            ->take(25)
+            ->get()
+            ->map(fn ($i) => MobileApiPresenter::providerInvoice($i, true, true))
+            ->values();
+
         $transactions = ProviderWalletTransaction::with('provider:id,name,business_name', 'invoice:id,invoice_number')
             ->latest()
             ->take(30)
@@ -558,12 +653,131 @@ class AdminProvidersApiController extends Controller
 
         return response()->json([
             'totals' => [
-                'total_owed'    => round((float) ($totals->total_owed ?? 0), 2),
-                'total_settled' => round((float) ($totals->total_settled ?? 0), 2),
-                'total_earned'  => round((float) ($totals->total_earned ?? 0), 2),
+                'total_owed'         => round((float) ($totals->total_owed ?? 0), 2),
+                'total_settled'      => round((float) ($totals->total_settled ?? 0), 2),
+                'total_earned'       => round((float) ($totals->total_earned ?? 0), 2),
+                'total_held'         => round((float) ($heldAgg->total_held ?? 0), 2),
+                'held_count'         => (int) ($heldAgg->held_count ?? 0),
+                'overdue_held_total' => round((float) ($overdueAgg->overdue_held ?? 0), 2),
+                'overdue_held_count' => (int) ($overdueAgg->overdue_count ?? 0),
+                'overdue_held_hours' => $overdueHours,
             ],
+            'held_invoices'          => $heldInvoices,
             'providers_with_balance' => $providersWithBalance,
             'recent_transactions'    => $transactions,
         ]);
+    }
+
+    /* ── Built-in WhatsApp Gateway Settings, Live QR & Delivery Logs ── */
+
+    public function getWhatsappSettings(): JsonResponse
+    {
+        $logs = Schema::hasTable('whatsapp_message_logs')
+            ? WhatsAppMessageLog::with(['invoice:id,invoice_number,customer_name', 'provider:id,business_name', 'admin:id,name'])
+                ->latest()
+                ->take(25)
+                ->get()
+                ->map(fn ($log) => [
+                    'id'                  => $log->id,
+                    'invoice_id'          => $log->provider_invoice_id,
+                    'invoice_number'      => $log->invoice?->invoice_number,
+                    'provider_name'       => $log->provider?->business_name,
+                    'recipient_phone'     => $log->recipient_phone,
+                    'status'              => $log->status,
+                    'status_label'        => $log->statusLabel(),
+                    'triggered_by'        => $log->triggered_by,
+                    'triggered_by_label'  => $log->triggeredByLabel(),
+                    'provider_message_id' => $log->provider_message_id,
+                    'error_message'       => $log->error_message,
+                    'created_at'          => $log->created_at?->toIso8601String(),
+                ])
+                ->values()
+            : [];
+
+        return response()->json([
+            'whatsapp'         => WhatsAppConfigService::getSettingsForView(),
+            'default_template' => WhatsAppConfigService::defaultTemplate(),
+            'alerts'           => $this->healthMonitor->getAdminAlertSummary(),
+            'logs'             => $logs,
+        ]);
+    }
+
+    public function saveWhatsappSettings(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'message_template'    => ['nullable', 'string', 'max:1500'],
+            'local_bridge_url'    => ['required', 'url', 'max:300'],
+            'local_bridge_secret' => ['nullable', 'string', 'max:300'],
+            'alert_email'         => ['nullable', 'email', 'max:180'],
+            'overdue_held_hours'  => ['nullable', 'integer', 'min:1', 'max:720'],
+        ], [
+            'local_bridge_url.required' => 'يرجى إدخال عنوان بوابة الواتساب المدمجة.',
+            'local_bridge_url.url'      => 'عنوان بوابة الواتساب غير صالح.',
+            'alert_email.email'         => 'يرجى إدخال بريد إلكتروني صحيح للتنبيهات.',
+        ]);
+
+        WhatsAppConfigService::saveSettings($validated);
+        $this->healthMonitor->clearAlertCache();
+        \Illuminate\Support\Facades\Cache::forget('admin.providers.dashboard_metrics');
+
+        return response()->json([
+            'message'  => 'تم حفظ إعدادات بوابة الواتساب والتنبيهات بنجاح.',
+            'whatsapp' => WhatsAppConfigService::getSettingsForView(),
+        ]);
+    }
+
+    public function testWhatsappSettings(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'test_phone' => ['required', 'string', 'min:9', 'max:25'],
+        ], [
+            'test_phone.required' => 'يرجى إدخال رقم جوال سعودي لإرسال رسالة الاختبار.',
+        ]);
+
+        $res = $this->whatsAppService->sendTestMessage((string) $validated['test_phone']);
+        $this->attendanceService->logAdminTest($res, (int) Auth::guard('web')->id());
+        $this->healthMonitor->recordSendOutcome($res);
+
+        if ($res['success']) {
+            return response()->json([
+                'sent'    => true,
+                'message' => 'تم إرسال رسالة الاختبار عبر الواتساب بنجاح إلى: ' . $res['recipient_phone'],
+            ]);
+        }
+
+        return response()->json([
+            'sent'    => false,
+            'message' => 'فشل إرسال رسالة الواتساب: ' . ($res['error'] ?? 'خطأ غير معروف'),
+        ], 422);
+    }
+
+    public function whatsappBridgeStatus(): JsonResponse
+    {
+        $status = $this->whatsAppService->getLocalBridgeStatus();
+        $this->healthMonitor->recordGatewayHealth($status, alertIfDisconnected: false);
+
+        return response()->json($status);
+    }
+
+    public function whatsappBridgeConnect(): JsonResponse
+    {
+        $res = $this->whatsAppService->connectLocalBridge();
+        $this->healthMonitor->recordGatewayHealth($res, alertIfDisconnected: false);
+
+        return response()->json($res, ! empty($res['online']) ? 200 : 503);
+    }
+
+    public function whatsappBridgeLogout(): JsonResponse
+    {
+        $res = $this->whatsAppService->logoutLocalBridge();
+        if (! empty($res['ok'])) {
+            $this->healthMonitor->recordGatewayHealth([
+                'online'     => true,
+                'state'      => 'disconnected',
+                'last_error' => 'تم فصل رقم واتساب الإدارة يدوياً.',
+            ], alertIfDisconnected: false);
+        }
+
+        return response()->json($res, ! empty($res['ok']) ? 200 : 422);
     }
 }

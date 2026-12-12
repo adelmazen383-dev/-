@@ -1,13 +1,27 @@
 @extends('layouts.provider', ['title' =>'فواتيري', 'header' =>'إدارة فواتيري'])
 
 @section('content')
+    @if(($heldBalance ?? 0) > 0)
+        <div class="mb-4 rounded-2xl bg-amber-50 border-2 border-amber-300 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="text-xs sm:text-sm font-extrabold text-amber-950">
+                لديك مبالغ معلقة بقيمة <span class="text-amber-700 font-black">{{ number_format((float) $heldBalance, 2) }} ر.س</span>
+                ({{ $heldCount }} فاتورة مدفوعة بانتظار إدخال رمز التحقق من الحضور)
+            </div>
+            <a href="{{ route('provider.invoices.index', ['status' => 'held']) }}"
+               class="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold text-center shrink-0">
+                عرض الفواتير المعلقة
+            </a>
+        </div>
+    @endif
+
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
         <form method="GET" class="flex flex-wrap items-center gap-2 flex-1">
             <input type="text" name="search" value="{{ request('search') }}" placeholder="ابحث برقم الفاتورة أو اسم العميل..."
                    class="p-input sm:max-w-xs">
-            <select name="status" class="p-input sm:w-40" onchange="this.form.submit()">
+            <select name="status" class="p-input sm:w-48" onchange="this.form.submit()">
                 <option value="">كل الحالات</option>
                 <option value="pending" {{ request('status') === 'pending' ? 'selected' : '' }}>بانتظار الدفع</option>
+                <option value="held" {{ request('status') === 'held' ? 'selected' : '' }}>مدفوعة — مبلغ معلق</option>
                 <option value="paid" {{ request('status') === 'paid' ? 'selected' : '' }}>مدفوعة</option>
                 <option value="failed" {{ request('status') === 'failed' ? 'selected' : '' }}>فشلت</option>
             </select>
@@ -48,6 +62,10 @@
                             @endif
                             @if($inv->isWalletCredited())
                                 <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-indigo-50 text-indigo-700">مضافة للمحفظة</span>
+                            @elseif($inv->isAmountHeld())
+                                <span class="px-2 py-0.5 rounded-full text-[10.5px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300">مبلغ معلق — بانتظار رمز التحقق</span>
+                            @elseif($inv->requiresAttendanceVerification() && ! $inv->isAttendanceVerified())
+                                <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-sky-50 text-sky-800">بانتظار رمز الحضور</span>
                             @endif
                         </div>
                         <div class="text-sm font-extrabold text-slate-900 mt-1">{{ $inv->customer_name }} — {{ $inv->title }}</div>
@@ -60,7 +78,13 @@
                         <div class="text-right">
                             <div class="text-base font-black text-slate-900">{{ number_format((float) $inv->amount, 2) }} <span class="text-xs font-bold">ر.س</span></div>
                         </div>
-                        <div class="flex items-center gap-1.5">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            @if($inv->requiresAttendanceVerification() && ! $inv->isAttendanceVerified())
+                                <a href="{{ route('provider.invoices.show', $inv) }}#attendance-verify-box"
+                                   class="px-3 py-1.5 rounded-lg {{ $inv->isAmountHeld() ? 'bg-amber-600 hover:bg-amber-700 text-white' : 'bg-sky-50 text-sky-800 hover:bg-sky-100' }} text-xs font-extrabold">
+                                    إدخال رمز التحقق
+                                </a>
+                            @endif
                             <button type="button"
                                     onclick="navigator.clipboard.writeText('{{ $inv->public_payment_url }}').then(() =>alert('تم نسخ رابط الدفع للعميل!'))"
                                     class="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-bold">

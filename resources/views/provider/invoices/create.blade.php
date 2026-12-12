@@ -22,7 +22,7 @@
                             نموذج فاتورة خدمة — {{ $provider->service_type_label }}
                         @endif
                     </div>
-                    <div class="text-[11px] text-slate-300">تصدر الفاتورة بتصميم منصة ثقة الرسمي وتُضاف للمحفظة فور تأكيد السداد</div>
+                    <div class="text-[11px] text-slate-300">تصدر الفاتورة بتصميم منصة ثقة ويُرسل رمز التحقق من الحضور تلقائياً لواتساب العميل، ويُحفظ المبلغ كمبلغ معلق بعد السداد حتى إدخال الرمز</div>
                 </div>
             </div>
         </div>
@@ -42,8 +42,9 @@
                                 @error('customer_name') <p class="text-rose-600 text-xs font-bold mt-1">{{ $message }}</p>@enderror
                             </div>
                             <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-1">رقم الجوال <span class="text-rose-500">*</span></label>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">رقم واتساب / جوال العميل <span class="text-rose-500">*</span></label>
                                 <input type="tel" name="customer_phone" value="{{ old('customer_phone') }}" required class="p-input" placeholder="05xxxxxxxx" dir="ltr">
+                                <p class="text-[10.5px] text-emerald-700 font-semibold mt-1">سيُرسل رمز التحقق من الحضور تلقائياً من الإدارة إلى واتساب هذا الرقم.</p>
                                 @error('customer_phone') <p class="text-rose-600 text-xs font-bold mt-1">{{ $message }}</p>@enderror
                             </div>
                             <div>
@@ -89,8 +90,9 @@
                                 @error('customer_name') <p class="text-rose-600 text-xs font-bold mt-1">{{ $message }}</p>@enderror
                             </div>
                             <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-1">رقم الجوال <span class="text-rose-500">*</span></label>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">رقم واتساب / جوال العميل <span class="text-rose-500">*</span></label>
                                 <input type="tel" name="customer_phone" value="{{ old('customer_phone') }}" required class="p-input" placeholder="05xxxxxxxx" dir="ltr">
+                                <p class="text-[10.5px] text-emerald-700 font-semibold mt-1">سيُرسل رمز التحقق من الحضور تلقائياً من الإدارة إلى واتساب هذا الرقم.</p>
                                 @error('customer_phone') <p class="text-rose-600 text-xs font-bold mt-1">{{ $message }}</p>@enderror
                             </div>
                             <div>
@@ -136,8 +138,9 @@
                                 @error('customer_name') <p class="text-rose-600 text-xs font-bold mt-1">{{ $message }}</p>@enderror
                             </div>
                             <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-1">رقم الجوال <span class="text-rose-500">*</span></label>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">رقم واتساب / جوال العميل <span class="text-rose-500">*</span></label>
                                 <input type="tel" name="customer_phone" value="{{ old('customer_phone') }}" required class="p-input" placeholder="05xxxxxxxx" dir="ltr">
+                                <p class="text-[10.5px] text-emerald-700 font-semibold mt-1">سيُرسل رمز التحقق من الحضور تلقائياً من الإدارة إلى واتساب هذا الرقم.</p>
                                 @error('customer_phone') <p class="text-rose-600 text-xs font-bold mt-1">{{ $message }}</p>@enderror
                             </div>
                             <div>
@@ -187,8 +190,9 @@
                                 @error('customer_name') <p class="text-rose-600 text-xs font-bold mt-1">{{ $message }}</p>@enderror
                             </div>
                             <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-1">رقم الجوال <span class="text-rose-500">*</span></label>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">رقم واتساب / جوال العميل <span class="text-rose-500">*</span></label>
                                 <input type="tel" name="customer_phone" value="{{ old('customer_phone') }}" required class="p-input" placeholder="05xxxxxxxx" dir="ltr">
+                                <p class="text-[10.5px] text-emerald-700 font-semibold mt-1">سيُرسل رمز التحقق من الحضور تلقائياً من الإدارة إلى واتساب هذا الرقم.</p>
                                 @error('customer_phone') <p class="text-rose-600 text-xs font-bold mt-1">{{ $message }}</p>@enderror
                             </div>
                             <div>
@@ -258,7 +262,7 @@
                                    value="{{ old('amount') }}" required
                                    class="w-full rounded-xl bg-white/10 border border-amber-400/50 text-white text-xl font-black px-4 py-2.5 focus:outline-none focus:border-amber-300"
                                    placeholder="مثال: 1000" dir="ltr">
-                            <p class="text-[11px] text-slate-300 mt-1.5">هذا هو المبلغ الذي سيظهر بارزاً للعميل للدفع الإلكتروني ويُضاف لرصيد محفظتك عند تأكيد السداد.</p>
+                            <p class="text-[11px] text-slate-300 mt-1.5">هذا هو المبلغ الذي سيظهر للعميل للدفع الإلكتروني، ويُحتفظ به كمبلغ معلق بعد السداد حتى إدخال رمز التحقق من العميل عند حضورك ثم يُضاف فوراً لمحفظتك.</p>
                             @error('amount') <p class="text-rose-400 text-xs font-bold mt-1">{{ $message }}</p>@enderror
                         </div>
 

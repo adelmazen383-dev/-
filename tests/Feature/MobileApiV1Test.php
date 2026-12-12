@@ -316,17 +316,39 @@ class MobileApiV1Test extends TestCase
             ->assertOk()
             ->assertJsonPath('checkout_url', 'https://secure.telr.com/pay/123');
 
-        // 4. Provider checks status -> verified paid -> wallet credited ONCE atomically
+        // 4. Provider checks status -> verified paid -> held awaiting customer attendance verification code
         $this->withToken($tokenA)
             ->postJson("/api/v1/provider/invoices/{$invoiceId}/check-status")
             ->assertOk()
             ->assertJsonPath('paid', true)
+            ->assertJsonPath('invoice.is_amount_held', true)
+            ->assertJsonPath('invoice.is_wallet_credited', false);
+
+        $this->withToken($tokenA)
+            ->getJson('/api/v1/provider/wallet')
+            ->assertOk()
+            ->assertJsonPath('summary.wallet_balance', 0)
+            ->assertJsonPath('summary.held_balance', 1200)
+            ->assertJsonCount(1, 'held_invoices');
+
+        // Provider submits customer's WhatsApp attendance code -> held balance released atomically to wallet
+        $attendanceCode = \App\Services\ProviderAttendanceService::$lastTestingCode;
+        $this->assertNotNull($attendanceCode);
+
+        $this->withToken($tokenA)
+            ->postJson("/api/v1/provider/invoices/{$invoiceId}/verify-attendance", [
+                'verification_code' => $attendanceCode,
+            ])
+            ->assertOk()
+            ->assertJsonPath('verified', true)
+            ->assertJsonPath('released_to_wallet', true)
             ->assertJsonPath('invoice.is_wallet_credited', true);
 
         $this->withToken($tokenA)
             ->getJson('/api/v1/provider/wallet')
             ->assertOk()
             ->assertJsonPath('summary.wallet_balance', 1200)
+            ->assertJsonPath('summary.held_balance', 0)
             ->assertJsonCount(1, 'transactions');
 
         // 5. Appointments CRUD + 48h reminder

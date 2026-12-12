@@ -71,6 +71,22 @@
             'attachmentUrl' =>$invoice->quote_attachment_path ? route('provider-pay.attachment', $invoice->public_token) : null,
         ])
 
+        <!-- Customer Attendance Verification Safety Notice (Code is NEVER displayed here — sent strictly to customer's WhatsApp) -->
+        @if($invoice->requiresAttendanceVerification())
+            <div class="rounded-2xl bg-emerald-50/90 border border-emerald-200 px-4 py-3.5 flex items-start gap-3">
+                <span class="w-8 h-8 rounded-xl bg-emerald-700 text-white flex items-center justify-center shrink-0 mt-0.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                </span>
+                <div class="text-xs text-emerald-950 leading-relaxed">
+                    <div class="font-black">حماية العميل — ضمان حضور مقدم الخدمة</div>
+                    <p class="mt-0.5 text-emerald-900">
+                        أرسلت إدارة منصة ثقة رمز تحقق سري إلى رقم واتسابك المسجل في الفاتورة.
+                        <strong>يرجى عدم مشاركة هذا الرمز مع مقدم الخدمة إلا عند حضوره الفعلي وتقديم الخدمة</strong>، حيث يُحتفظ بمبلغ الفاتورة بأمان ولا يُحوّل لمحفظة مقدم الخدمة إلا بعد إدخال الرمز.
+                    </p>
+                </div>
+            </div>
+        @endif
+
         <!-- Paid Confirmation Banner OR Interactive Payment Selector -->
         @if($invoice->isPaid())
             <div class="rounded-2xl bg-emerald-50 border-2 border-emerald-400 p-6 text-center shadow-sm">

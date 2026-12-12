@@ -44,10 +44,12 @@ class AppServiceProvider extends ServiceProvider
         $clearProviderAdminCache = static function (): void {
             Cache::forget('admin.pending_accounts_count');
             Cache::forget('admin.providers.dashboard_metrics');
+            Cache::forget(\App\Services\WhatsAppHealthMonitorService::CACHE_ALERT_COUNTS);
         };
         ServiceProviderModel::saved($clearProviderAdminCache);
         ServiceProviderModel::deleted($clearProviderAdminCache);
         ProviderInvoice::saved($clearProviderAdminCache);
+        ProviderInvoice::deleted($clearProviderAdminCache);
         ProviderSubscriptionOrder::saved($clearProviderAdminCache);
     }
 
@@ -88,6 +90,19 @@ class AppServiceProvider extends ServiceProvider
         // Password Reset submission: max 5 attempts per 15 minutes per IP
         RateLimiter::for('auth-reset-password', function (Request $request) {
             return Limit::perMinutes(15, 5)->by('auth-reset:ip:' . $request->ip());
+        });
+
+        // Attendance verification code submission: max 10 per 15 minutes per provider+invoice and 30 per IP
+        RateLimiter::for('attendance-verify', function (Request $request) {
+            $providerId = (string) ($request->user('provider')?->id ?? 'guest');
+            $invoice    = $request->route('invoice');
+            $invoiceKey = is_object($invoice) ? (string) ($invoice->id ?? '') : (string) $invoice;
+            $ip         = (string) $request->ip();
+
+            return [
+                Limit::perMinutes(15, 10)->by("att-verify:p{$providerId}:i{$invoiceKey}"),
+                Limit::perMinutes(15, 30)->by("att-verify:ip:{$ip}"),
+            ];
         });
     }
 }

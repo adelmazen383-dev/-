@@ -134,6 +134,9 @@ Route::prefix('provider')->name('provider.')->group(function () {
         Route::get('/invoices/{invoice}/print', [ProviderInvoiceController::class, 'print'])->name('invoices.print');
         Route::get('/invoices/{invoice}/attachment', [ProviderInvoiceController::class, 'downloadAttachment'])->name('invoices.attachment');
         Route::post('/invoices/{invoice}/check-status', [ProviderInvoiceController::class, 'checkStatus'])->name('invoices.check-status');
+        Route::post('/invoices/{invoice}/verify-attendance', [ProviderInvoiceController::class, 'verifyAttendance'])
+            ->middleware('throttle:attendance-verify')
+            ->name('invoices.verify-attendance');
 
         // Electronic Contracts (EXCLUSIVELY for Serviced Suites / Hotel Apartments Providers)
         Route::prefix('contracts')
@@ -170,6 +173,8 @@ Route::prefix('admin/service-providers')
         Route::get('/invoices/{invoice}/attachment', [ServiceProviderAdminController::class, 'downloadInvoiceAttachment'])->name('invoices.attachment');
         Route::post('/invoices/{invoice}/check-status', [ServiceProviderAdminController::class, 'checkInvoiceStatus'])->name('invoices.check-status');
         Route::post('/invoices/{invoice}/confirm-paid', [ServiceProviderAdminController::class, 'confirmInvoicePaid'])->name('invoices.confirm-paid');
+        Route::post('/invoices/{invoice}/resend-attendance-code', [ServiceProviderAdminController::class, 'resendAttendanceCode'])->name('invoices.resend-attendance-code');
+        Route::post('/invoices/{invoice}/confirm-attendance', [ServiceProviderAdminController::class, 'confirmAttendance'])->name('invoices.confirm-attendance');
 
         Route::get('/subscription-settings', [ServiceProviderAdminController::class, 'subscriptionSettings'])->name('subscription-settings.index');
         Route::post('/subscription-settings', [ServiceProviderAdminController::class, 'saveSubscriptionSettings'])->name('subscription-settings.save');
@@ -181,6 +186,13 @@ Route::prefix('admin/service-providers')
         Route::get('/mail-settings', [ServiceProviderAdminController::class, 'mailSettings'])->name('mail.index');
         Route::post('/mail-settings', [ServiceProviderAdminController::class, 'saveMailSettings'])->name('mail.save');
         Route::post('/mail-settings/test', [ServiceProviderAdminController::class, 'testMailSettings'])->name('mail.test');
+
+        Route::get('/whatsapp-settings', [ServiceProviderAdminController::class, 'whatsappSettings'])->name('whatsapp.index');
+        Route::post('/whatsapp-settings', [ServiceProviderAdminController::class, 'saveWhatsappSettings'])->name('whatsapp.save');
+        Route::post('/whatsapp-settings/test', [ServiceProviderAdminController::class, 'testWhatsappSettings'])->name('whatsapp.test');
+        Route::get('/whatsapp-settings/bridge-status', [ServiceProviderAdminController::class, 'whatsappBridgeStatus'])->name('whatsapp.bridge-status');
+        Route::post('/whatsapp-settings/bridge-connect', [ServiceProviderAdminController::class, 'whatsappBridgeConnect'])->name('whatsapp.bridge-connect');
+        Route::post('/whatsapp-settings/bridge-logout', [ServiceProviderAdminController::class, 'whatsappBridgeLogout'])->name('whatsapp.bridge-logout');
 
         Route::get('/{provider}', [ServiceProviderAdminController::class, 'show'])->name('show');
         Route::put('/{provider}', [ServiceProviderAdminController::class, 'updateProvider'])->name('update');
